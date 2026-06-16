@@ -5,9 +5,9 @@ import { buildNaverBlogItemTemplate } from "./blog-workflow.mjs";
 const root = path.resolve(import.meta.dirname, "..");
 
 const types = {
-  "x-draft": {
-    dir: "outputs/x-drafts",
-    title: "X Draft",
+  "threads-draft": {
+    dir: "outputs/threads-drafts",
+    title: "Threads Draft",
     template: (title) => `# ${title}
 
 ## Source
@@ -135,7 +135,7 @@ Important:
 
 - 
 
-## X Angle
+## Threads Angle
 
 
 ## Draft
@@ -173,7 +173,7 @@ const [type, ...titleParts] = process.argv.slice(2);
 const title = titleParts.join(" ").trim();
 
 if (!type || !types[type] || !title) {
-  console.error("Usage: node content-system/scripts/new-item.mjs <x-draft|sponsor|shorts|research|naver-blog> <title>");
+  console.error("Usage: node content-system/scripts/new-item.mjs <threads-draft|sponsor|shorts|research|naver-blog> <title>");
   process.exit(1);
 }
 
@@ -191,4 +191,3 @@ if (fs.existsSync(filePath)) {
 
 fs.writeFileSync(filePath, config.template(title), "utf8");
 console.log(filePath);
-

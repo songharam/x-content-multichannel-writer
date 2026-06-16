@@ -154,7 +154,7 @@ if (require.main === module) {
   const { port } = getConfig();
 
   server.listen(port, () => {
-    console.log(`Solo X Auto Writer running at http://localhost:${port}`);
+    console.log(`Naver Google Threads Writer running at http://localhost:${port}`);
   });
 }
 

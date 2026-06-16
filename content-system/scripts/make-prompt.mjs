@@ -6,13 +6,13 @@ const promptDir = path.join(root, "prompts");
 const docsDir = path.join(root, "docs");
 
 const workflows = {
-  "daily-x-research": {
-    prompt: "daily-x-research.md",
-    docs: ["tone-guide.md", "x-content-pillars.md", "safety-rules.md"],
+  "daily-threads-research": {
+    prompt: "daily-threads-research.md",
+    docs: ["tone-guide.md", "threads-content-pillars.md", "safety-rules.md"],
   },
-  "x-draft-transform": {
-    prompt: "x-draft-transform.md",
-    docs: ["tone-guide.md", "x-content-pillars.md"],
+  "threads-draft-transform": {
+    prompt: "threads-draft-transform.md",
+    docs: ["tone-guide.md", "threads-content-pillars.md"],
   },
   "sponsor-draft": {
     prompt: "sponsor-draft.md",
@@ -22,13 +22,13 @@ const workflows = {
     prompt: "shorts-package.md",
     docs: ["shorts-workflow.md", "tone-guide.md"],
   },
-  "weekly-x-review": {
-    prompt: "weekly-x-review.md",
-    docs: ["weekly-x-review.md", "x-content-pillars.md"],
+  "weekly-threads-review": {
+    prompt: "weekly-threads-review.md",
+    docs: ["weekly-threads-review.md", "threads-content-pillars.md"],
   },
   "naver-blog": {
     prompt: "naver-blog.md",
-    docs: ["tone-guide.md", "x-content-pillars.md", "naver-blog-workflow.md", "naver-blog-safety.md", "safety-rules.md"],
+    docs: ["tone-guide.md", "threads-content-pillars.md", "naver-blog-workflow.md", "naver-blog-safety.md", "safety-rules.md"],
   },
 };
 
@@ -65,4 +65,3 @@ if (inputPath) {
 }
 
 console.log(parts.join("\n"));
-

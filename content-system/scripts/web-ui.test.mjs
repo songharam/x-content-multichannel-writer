@@ -27,15 +27,15 @@ test("public UI is a simple one-topic to three-channel writing app", () => {
   }
 
   for (const text of [
-    "X 글 주제 하나로",
-    "Threads",
+    "콘텐츠 주제 하나로",
+    "스레드",
     "구글 검색용",
-    "블로그용",
+    "네이버 블로그용",
     "하루 3번",
     "3개 글 생성",
-    "Threads 복사",
+    "스레드 복사",
     "구글 글 복사",
-    "블로그 원고 복사",
+    "네이버 원고 복사",
     "전체 복사",
   ]) {
     assert.match(publicDashboard, new RegExp(text));
@@ -77,7 +77,7 @@ test("public UI script uses one seed text and the blog-package API for all three
     "copySimpleBlogPackage",
     "seedText",
     "contentType",
-    "x-content-expansion",
+    "multichannel-content",
     "userDailyAiLimit",
     "globalRemaining",
     "/api/blog-package",
@@ -90,7 +90,7 @@ test("public UI script uses one seed text and the blog-package API for all three
   assert.match(script, /generateBlogPackageButton\?\.addEventListener\("click", generateContentExpansionPackage\)/);
 });
 
-test("public UI renders separated copy-ready blocks for Threads, Google, and blog", () => {
+test("public UI renders separated copy-ready blocks for Naver, Google, and Threads", () => {
   for (const token of [
     "content-result-grid",
     "content-result-block",
@@ -118,7 +118,7 @@ test("public UI has a clipboard fallback when browser clipboard permission fails
 
 test("public UI keeps safety copy and social share metadata", () => {
   assert.match(index, /AI가 초안을 생성하므로/);
-  assert.match(index, /X 글 주제/);
+  assert.match(index, /콘텐츠 주제/);
   assert.match(index, /property="og:title"/);
   assert.match(index, /property="og:description"/);
   assert.match(index, /property="og:image"/);

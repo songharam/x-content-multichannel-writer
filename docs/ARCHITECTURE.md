@@ -6,9 +6,9 @@ The app has a deliberately small architecture.
 
 `index.html`, `script.js`, and `styles.css` render the public workflow:
 
-1. User enters one X post topic or short memo.
+1. User enters one content topic or short memo.
 2. Browser calls `/api/blog-package` with `seedText`, `clientId`, and date.
-3. Results are rendered as separate Threads, Google, and Blog blocks.
+3. Results are rendered as separate Naver, Google, and Threads blocks.
 4. Copy buttons use the clipboard API with a fallback copy path.
 
 The browser never receives the OpenAI API key.
@@ -48,4 +48,3 @@ They cover:
 - server-side key handling
 - UI structure and copy controls
 - Netlify packaging
-

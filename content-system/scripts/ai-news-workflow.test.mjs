@@ -29,15 +29,15 @@ test("simple blog categories expose ten public topic lanes", () => {
   assert.ok(BLOG_TOPIC_CATEGORIES.every((category) => category.id && category.name && category.prompt));
 });
 
-test("content expansion API turns one X memo into Threads, Google, and blog outputs without an admin code", async () => {
+test("content expansion API turns one topic memo into Naver, Google, and Threads outputs without an admin code", async () => {
   const usageStore = new Map();
   let fetchCalled = 0;
-  const seedText = "X memo: AI creators should stop posting summaries and turn one idea into useful channel-specific content.";
+  const seedText = "Topic memo: AI creators should stop posting summaries and turn one idea into useful channel-specific content.";
   const googleBody = Array.from({ length: 12 }, (_, index) =>
     `Google section ${index + 1}. This paragraph explains search intent, practical context, and what the reader should check before applying the idea.`,
   ).join("\n\n");
   const blogBody = Array.from({ length: 42 }, (_, index) =>
-    `Blog paragraph ${index + 1}. This is a publish-ready long-form paragraph that expands the X memo into a natural blog article with context, examples, and a useful reader takeaway.`,
+    `Naver paragraph ${index + 1}. This is a publish-ready long-form paragraph that expands the topic memo into a natural blog article with context, examples, and a useful reader takeaway.`,
   ).join("\n\n");
 
   const response = await createBlogPackageResult(
@@ -67,34 +67,34 @@ test("content expansion API turns one X memo into Threads, Google, and blog outp
           JSON.stringify({
             output_text: JSON.stringify({
               package: {
-                contentType: "x-content-expansion",
+                contentType: "multichannel-content",
                 sourceText: seedText,
                 threadsPost: {
                   hook: "Most creators waste good ideas by posting them only once.",
                   posts: [
-                    "One X post can become three useful assets.",
+                    "One topic can become three useful assets.",
                     "Threads needs a fast hook and a reason to reply.",
                     "Google needs clear intent and direct answers.",
-                    "Blog readers need depth, examples, and a clean flow.",
+                    "Naver readers need depth, examples, and a clean flow.",
                     "The point is not more content. It is better packaging.",
                   ],
                   cta: "Which channel do you want to grow first?",
                 },
                 googleArticle: {
-                  title: "How to turn one X post into content for search",
-                  metaDescription: "A practical guide to turning one short X idea into Threads, Google search, and a long blog post.",
+                  title: "How to turn one topic into content for search",
+                  metaDescription: "A practical guide to turning one short idea into Naver, Google search, and Threads content.",
                   body: googleBody,
                   faq: [
-                    { question: "Can one X post become a full article?", answer: "Yes, if the article adds context, examples, and search intent." },
+                    { question: "Can one topic become a full article?", answer: "Yes, if the article adds context, examples, and search intent." },
                     { question: "What should Google content include?", answer: "It should include a clear title, meta description, direct answer, body, and FAQ." },
                     { question: "What should be avoided?", answer: "Avoid thin summaries, duplicated wording, and unsupported claims." },
                   ],
                 },
                 blogPost: {
-                  title: "One X idea can become a full content system",
+                  title: "One topic can become a full content system",
                   titleCandidates: [
-                    "One X idea can become a full content system",
-                    "How to turn a short X post into a blog article",
+                    "One topic can become a full content system",
+                    "How to turn a short topic into a blog article",
                     "Why creators should repurpose one idea across channels",
                   ],
                   body: blogBody,
@@ -113,22 +113,22 @@ test("content expansion API turns one X memo into Threads, Google, and blog outp
   assert.equal(response.statusCode, 200);
   assert.equal(body.mode, "live");
   assert.equal(fetchCalled, 1);
-  assert.equal(body.package.contentType, "x-content-expansion");
+  assert.equal(body.package.contentType, "multichannel-content");
   assert.match(body.package.sourceText, /AI creators/);
   assert.match(body.package.threadsPost.hook, /creators/);
   assert.ok(body.package.threadsPost.posts.length >= 5);
   assert.match(body.package.threadsPost.copyText, /Which channel/);
-  assert.match(body.package.googleArticle.title, /X post/);
+  assert.match(body.package.googleArticle.title, /content/);
   assert.match(body.package.googleArticle.metaDescription, /Threads/);
   assert.ok(body.package.googleArticle.body.length > 900);
   assert.ok(body.package.googleArticle.faq.length >= 3);
   assert.match(body.package.googleArticle.copyText, /FAQ/);
   assert.match(body.package.blogPost.title, /content system/);
   assert.ok(body.package.blogPost.body.length > 3000);
-  assert.match(body.package.blogPost.copyText, /Blog paragraph/);
+  assert.match(body.package.blogPost.copyText, /Naver paragraph/);
   assert.match(body.package.copyText, /Threads/);
   assert.match(body.package.copyText, /Google/);
-  assert.match(body.package.copyText, /Blog/);
+  assert.match(body.package.copyText, /Naver/);
   assert.equal(body.usage.userRemaining, 2);
   assert.doesNotMatch(JSON.stringify(body), /openai-test-key/);
 });
@@ -152,13 +152,13 @@ test("content expansion fallback still returns three copy-ready outputs when Ope
   const body = JSON.parse(response.body);
   assert.equal(response.statusCode, 200);
   assert.equal(body.mode, "local");
-  assert.equal(body.package.contentType, "x-content-expansion");
+  assert.equal(body.package.contentType, "multichannel-content");
   assert.ok(body.package.threadsPost.copyText.length > 200);
   assert.ok(body.package.googleArticle.copyText.length > 800);
   assert.ok(body.package.blogPost.copyText.length > 2500);
   assert.match(body.package.copyText, /Threads/);
   assert.match(body.package.copyText, /Google/);
-  assert.match(body.package.copyText, /Blog/);
+  assert.match(body.package.copyText, /Naver/);
 });
 
 test("topic ideas API returns ten AI topics and enforces a three-call user limit without an admin code", async () => {

@@ -3,7 +3,7 @@
 ## Create Output Files
 
 ```powershell
-node content-system/scripts/new-item.mjs x-draft "codex chrome refund workflow"
+node content-system/scripts/new-item.mjs threads-draft "codex chrome refund workflow"
 node content-system/scripts/new-item.mjs sponsor "musinsa ai ad contest"
 node content-system/scripts/new-item.mjs shorts "ai shorts workflow"
 node content-system/scripts/new-item.mjs research "korean youth grant"
@@ -12,11 +12,11 @@ node content-system/scripts/new-item.mjs research "korean youth grant"
 ## Build Copy-Ready Prompts
 
 ```powershell
-node content-system/scripts/make-prompt.mjs daily-x-research
-node content-system/scripts/make-prompt.mjs x-draft-transform input.md
+node content-system/scripts/make-prompt.mjs daily-threads-research
+node content-system/scripts/make-prompt.mjs threads-draft-transform input.md
 node content-system/scripts/make-prompt.mjs sponsor-draft guide.md
 node content-system/scripts/make-prompt.mjs shorts-package topic.md
-node content-system/scripts/make-prompt.mjs weekly-x-review metrics.md
+node content-system/scripts/make-prompt.mjs weekly-threads-review metrics.md
 ```
 
 ## Naver Blog Package

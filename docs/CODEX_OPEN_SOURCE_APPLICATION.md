@@ -4,11 +4,11 @@ Use this document as a short project summary when applying for open-source suppo
 
 ## Project
 
-X Content Multichannel Writer
+Naver Google Threads Writer
 
 ## One-Line Summary
 
-An open-source web app that helps creators turn one X post idea into platform-specific Threads, Google search, and blog drafts while keeping OpenAI API keys server-side.
+An open-source web app that helps creators turn one content topic into platform-specific Naver blog, Google search, and Threads drafts while keeping OpenAI API keys server-side.
 
 ## Why It Matters
 
@@ -46,4 +46,3 @@ npm.cmd run package:netlify
 - No automatic publishing to social platforms
 - No browser-side API key storage
 - No promise of SEO ranking, citation, traffic, or revenue
-

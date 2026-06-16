@@ -157,7 +157,7 @@ let simpleUsageState = {
 };
 
 const contentModeLabels = {
-  x: "X 글",
+  x: "스레드 글",
   shorts: "쇼츠 대본",
   "naver-blog": "네이버 블로그",
   product: "상품 추천 글",
@@ -198,7 +198,7 @@ const backupCollectionLabels = {
 const sampleData = {
   samples: [
     "예시 말투 샘플",
-    "예시 X 글",
+    "예시 스레드 글",
     "AI 자동화 직접 해보니까 처음엔 도구보다 입력값이 문제였음",
     "막히는 사람은 기능을 더 찾기보다 오늘 쓸 주제부터 좁히는 게 먼저임",
     "",
@@ -223,7 +223,7 @@ const sampleData = {
   ].join("\n"),
   topics: [
     "AI 콘텐츠 자동화 루틴",
-    "X 글을 매일 쓰기 어려운 이유",
+    "스레드 글을 매일 쓰기 어려운 이유",
     "쇼츠 대본을 빠르게 뽑는 법",
     "네이버 블로그 초안을 안전하게 만드는 법",
     "쿠팡 파트너스 상품 추천 글 쓰는 기준",
@@ -248,7 +248,7 @@ const templatePresets = {
       "초보자가 자동화에서 먼저 버릴 욕심",
     ],
     sources: ["https://openai.com/news/", "https://help.x.com/"],
-    context: "X에 공유할 짧은 경험 글. 과장 없이 직접 테스트한 느낌 중심.",
+    context: "스레드에 공유할 짧은 경험 글. 과장 없이 직접 테스트한 느낌 중심.",
     positioning: "AI 툴을 직접 써보고 쉬운 말로 공유하는 계정",
     dailyCount: "2",
     hookMode: "auto",
@@ -393,7 +393,7 @@ function init() {
   selectedNewsItem = loadJson(STORAGE.selectedNews);
   simpleBlogPackage = loadJson(STORAGE.simpleBlogPackage);
   if (seedTopicInput) seedTopicInput.value = localStorage.getItem(STORAGE.seedText) || "";
-  if (seedTopicInput && simpleBlogPackage?.contentType !== "x-content-expansion") simpleBlogPackage = null;
+  if (seedTopicInput && simpleBlogPackage?.contentType !== "multichannel-content") simpleBlogPackage = null;
   if (categorySelect) categorySelect.value = localStorage.getItem(STORAGE.categoryId) || "ai-news";
   simpleNewsItems = filterUnusedTopics(simpleNewsItems);
   if (selectedNewsItem && usedTopicKeys.has(getTopicKey(selectedNewsItem))) selectedNewsItem = simpleNewsItems[0] || null;
@@ -523,7 +523,7 @@ function getSeedText() {
 }
 
 function isContentExpansionPackage(blogPackage = null) {
-  return blogPackage?.contentType === "x-content-expansion";
+  return blogPackage?.contentType === "multichannel-content";
 }
 
 function applyAudienceMode() {
@@ -829,7 +829,7 @@ async function generateContentExpansionPackage() {
   const seedText = getSeedText();
 
   if (!seedText) {
-    setNewsStatus("X 글 주제나 짧은 메모를 먼저 입력하세요.", "warn");
+    setNewsStatus("콘텐츠 주제나 짧은 메모를 먼저 입력하세요.", "warn");
     updateSimpleWorkflowButtons();
     return;
   }
@@ -851,7 +851,7 @@ async function generateContentExpansionPackage() {
     renderBlogPackageResult(simpleBlogPackage);
     updateSimpleWorkflowButtons();
     const fallbackText = data.fallbackReason ? ` ${data.fallbackReason}` : "";
-    setNewsStatus(`Threads, 구글 검색용 글, 블로그 원고를 만들었습니다. 필요한 결과를 복사해서 사용하세요.${fallbackText}`);
+    setNewsStatus(`네이버, 구글 검색용 글, 스레드 원고를 만들었습니다. 필요한 결과를 복사해서 사용하세요.${fallbackText}`);
   } catch (error) {
     setNewsStatus(error.message || "3개 글을 만들지 못했습니다.", "warn");
   } finally {
@@ -1101,18 +1101,18 @@ function renderContentExpansionResult(blogPackage = {}) {
       <article class="content-result-block">
         <div class="blog-result-block-header">
           <div>
-            <span class="channel-badge">Threads</span>
-            <h3>${escapeHtml(threadsPost.hook || "Threads용 훅 글")}</h3>
+            <span class="channel-badge">네이버</span>
+            <h3>${escapeHtml(blogPost.title || "네이버 블로그용 긴 원고")}</h3>
           </div>
-          <button class="secondary-button" type="button" data-action="copy-threads">Threads 복사</button>
+          <button class="secondary-button" type="button" data-action="copy-blog-post">네이버 원고 복사</button>
         </div>
-        <div class="blog-copy-preview">${renderReadablePostPreview(threadsPreview)}</div>
+        <div class="blog-copy-preview">${renderReadablePostPreview(blogPreview)}</div>
       </article>
 
       <article class="content-result-block">
         <div class="blog-result-block-header">
           <div>
-            <span class="channel-badge">Google</span>
+            <span class="channel-badge">구글</span>
             <h3>${escapeHtml(googleArticle.title || "구글 검색용 글")}</h3>
           </div>
           <button class="secondary-button" type="button" data-action="copy-google">구글 글 복사</button>
@@ -1124,12 +1124,12 @@ function renderContentExpansionResult(blogPackage = {}) {
       <article class="content-result-block">
         <div class="blog-result-block-header">
           <div>
-            <span class="channel-badge">Blog</span>
-            <h3>${escapeHtml(blogPost.title || "블로그용 긴 원고")}</h3>
+            <span class="channel-badge">스레드</span>
+            <h3>${escapeHtml(threadsPost.hook || "스레드용 훅 글")}</h3>
           </div>
-          <button class="secondary-button" type="button" data-action="copy-blog-post">블로그 원고 복사</button>
+          <button class="secondary-button" type="button" data-action="copy-threads">스레드 복사</button>
         </div>
-        <div class="blog-copy-preview">${renderReadablePostPreview(blogPreview)}</div>
+        <div class="blog-copy-preview">${renderReadablePostPreview(threadsPreview)}</div>
       </article>
     </div>
     ${
@@ -1345,13 +1345,13 @@ async function runDeploymentDiagnostics() {
 
     const diagnosticSeedText =
       getSeedText() ||
-      "X 글 주제 하나를 Threads, 구글 검색용 글, 블로그 긴 원고로 나눠서 발행 준비하는 방법";
+      "콘텐츠 주제 하나를 네이버 블로그, 구글 검색용 글, 스레드 원고로 나눠서 발행 준비하는 방법";
     const contentData = await postJson("/api/blog-package", simpleApiPayload({ seedText: diagnosticSeedText }));
     updateUsageFromResponse(contentData);
     const contentPackage = contentData.package || {};
     const contentBodyLength = String(contentPackage.blogPost?.body || contentPackage.body || "").length;
     const hasThreeOutputs =
-      contentPackage.contentType === "x-content-expansion" &&
+      contentPackage.contentType === "multichannel-content" &&
       Boolean(contentPackage.threadsPost?.copyText) &&
       Boolean(contentPackage.googleArticle?.copyText) &&
       Boolean(contentPackage.blogPost?.copyText);
@@ -1359,7 +1359,7 @@ async function runDeploymentDiagnostics() {
     items.push({
       state: hasThreeOutputs ? (contentData.mode === "live" ? "ok" : "warn") : "error",
       title: "3채널 콘텐츠",
-      detail: `mode=${contentData.mode || "unknown"}, 블로그 본문=${contentBodyLength}자, Threads=${Boolean(contentPackage.threadsPost?.copyText)}, Google=${Boolean(contentPackage.googleArticle?.copyText)}${
+      detail: `mode=${contentData.mode || "unknown"}, 네이버 본문=${contentBodyLength}자, 스레드=${Boolean(contentPackage.threadsPost?.copyText)}, 구글=${Boolean(contentPackage.googleArticle?.copyText)}${
         contentData.fallbackReason ? `, fallback=${contentData.fallbackReason}` : ""
       }`,
     });
@@ -1430,7 +1430,7 @@ async function copyThreadsPost(button = null) {
   const text = getContentExpansionCopyText("threads");
   if (!text) return;
   await writeClipboardText(text, { button });
-  setNewsStatus("Threads용 글을 복사했습니다.");
+  setNewsStatus("스레드용 글을 복사했습니다.");
 }
 
 async function copyGoogleArticle(button = null) {
@@ -1451,7 +1451,7 @@ async function copySimpleBlogPackage(button = null) {
   if (!simpleBlogPackage) return;
   if (isContentExpansionPackage(simpleBlogPackage)) {
     await writeClipboardText(simpleBlogPackage.copyText || "", { button });
-    setNewsStatus("Threads, 구글 검색용, 블로그용 전체 원고를 복사했습니다.");
+    setNewsStatus("네이버, 구글 검색용, 스레드용 전체 원고를 복사했습니다.");
     return;
   }
   await writeClipboardText(buildPublishReadyBodyCopy(simpleBlogPackage), { button });
@@ -2023,7 +2023,7 @@ function todayDateKey(date = new Date()) {
 }
 
 function currentModeLabel() {
-  return contentModeLabels[contentMode.value] || "X 글";
+  return contentModeLabels[contentMode.value] || "스레드 글";
 }
 
 function variationLabel(index) {
@@ -2251,10 +2251,10 @@ function buildPrompt() {
   const postCount = Number(dailyCount.value);
   const winnerReference = winnerReferenceText("x");
 
-  return `너는 내 X 전용 글쓰기 자동화 엔진이다.
+  return `너는 내 스레드 전용 글쓰기 자동화 엔진이다.
 
 목표:
-- 내가 원하는 주제별로 오늘 올릴 X 글 ${postCount}개를 작성한다
+- 내가 원하는 주제별로 오늘 올릴 스레드 글 ${postCount}개를 작성한다
 - 내 말투 샘플을 따라 하되 문장을 그대로 복사하지 않는다
 - 후킹, 구조, 댓글 유도를 자동 적용한다
 - 같은 주제라도 각 항목은 서로 다른 훅, 구조, 예시로 변형한다
@@ -2278,7 +2278,7 @@ ${topicList.map((topic, index) => `${index + 1}. ${topic}`).join("\n")}
 생성 옵션:
 - 후킹: ${hookLabels[hookMode.value]}
 - 각도: ${angleLabels[angleMode.value]}
-- 형식: ${outputStyle.value === "thread" ? "짧은 스레드" : "단문 X 글"}
+- 형식: ${outputStyle.value === "thread" ? "짧은 스레드" : "단문 스레드 글"}
 - 내 말투 강도: ${strictness.value}/3
 
 출력 형식:
@@ -2961,7 +2961,7 @@ function renderQuickActions(posts = loadJson(STORAGE.queue) || []) {
   showCompareButton.textContent = comparisonPanel.classList.contains("collapsed") ? "비교 보기" : "비교 닫기";
 
   if (!hasPosts) {
-    feedbackPromptPreview.textContent = "결과를 만들면 X에 올릴 피드백 요청 문구가 여기 준비된다.";
+    feedbackPromptPreview.textContent = "결과를 만들면 스레드에 올릴 피드백 요청 문구가 여기 준비된다.";
     return;
   }
 
@@ -3568,7 +3568,7 @@ async function copyFeedbackPrompt() {
   await writeClipboardText(prompt);
   storeFeedbackLog("feedback_prompt", best.post, prompt);
   feedbackPromptPreview.textContent = prompt;
-  notice.textContent = "X에 올릴 피드백 요청 문구를 복사했다.";
+  notice.textContent = "스레드에 올릴 피드백 요청 문구를 복사했다.";
 }
 
 function buildFeedbackPrompt(post, posts = []) {
@@ -3904,7 +3904,7 @@ function inferOfficialSources(topic, explicitSources = []) {
   if (/coupang|쿠팡|파트너스|상품/.test(lower)) {
     inferred.push("쿠팡 파트너스 공식 안내와 상품 상세 페이지");
   }
-  if (/x |트위터|twitter|쇼츠|youtube|유튜브/.test(lower)) {
+  if (/x |스레드|threads|쇼츠|youtube|유튜브/.test(lower)) {
     inferred.push("플랫폼 공식 도움말, 크리에이터 정책, 광고/제휴 표시 기준");
   }
 

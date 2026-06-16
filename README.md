@@ -1,23 +1,23 @@
-# X Content Multichannel Writer
+# Naver Google Threads Writer
 
-X에 쓴 짧은 주제 하나를 입력하면 한 번에 세 가지 발행용 원고를 만드는 작은 웹앱입니다.
+하나의 콘텐츠 주제나 짧은 메모를 입력하면 세 가지 발행용 원고를 한 번에 만드는 작은 웹앱입니다.
 
-- Threads용 짧은 글: 첫 줄 훅, 스레드 문장, 댓글 유도 문장
+- 네이버 블로그용 긴 글: 바로 복사해 다듬을 수 있는 긴 원고
 - 구글 검색용 글: 제목, 메타 설명, 본문, FAQ
-- 블로그용 긴 글: 바로 복사해 다듬을 수 있는 긴 원고
+- 스레드용 짧은 글: 첫 줄 훅, 짧은 문장 흐름, 댓글 유도 문장
 
 OpenAI API 키는 브라우저에 노출하지 않습니다. 로컬 서버나 Netlify Functions에서만 환경변수로 읽습니다.
 
 ## Why This Exists
 
-AI 크리에이터나 1인 운영자는 같은 소재를 X, Threads, 검색 글, 블로그 글로 계속 다시 써야 합니다. 이 앱은 “짧은 아이디어 하나를 플랫폼별 원고로 나누는 과정”을 단순화합니다.
+크리에이터와 블로거는 같은 소재를 네이버 블로그, 구글 검색용 글, 스레드 글로 계속 다시 써야 합니다. 이 앱은 하나의 주제를 플랫폼별 원고로 나누는 과정을 단순화합니다.
 
 이 프로젝트는 오픈소스로 운영하기 좋도록 작은 범위, 명확한 테스트, Netlify 배포 구성을 유지합니다.
 
 ## Features
 
-- One input for an X post topic or short memo
-- Three separated copy-ready outputs
+- One input for a content topic or short memo
+- Three separated copy-ready outputs: Naver, Google, Threads
 - Daily usage limit support per browser client
 - Local fallback output when OpenAI is not configured or quota is unavailable
 - Netlify Functions deployment without exposing API keys
@@ -60,7 +60,7 @@ This project is ready for Netlify.
 3. Select the GitHub repository.
 4. Leave build command empty.
 5. Set publish directory to `.`.
-6. Add the environment variables above in Netlify site settings.
+6. Add the environment variables from `.env.example` in Netlify site settings.
 
 The API routes are configured in `netlify.toml`.
 
@@ -99,4 +99,3 @@ npm.cmd run package:netlify
 ## License
 
 MIT
-

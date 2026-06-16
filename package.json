@@ -1,7 +1,7 @@
 {
-  "name": "x-content-multichannel-writer",
+  "name": "naver-google-threads-writer",
   "version": "1.0.0",
-  "description": "A small OpenAI-powered web app that turns one X post idea into Threads, Google search, and long-form blog drafts.",
+  "description": "A small OpenAI-powered web app that turns one topic into Naver blog, Google search, and Threads drafts.",
   "license": "MIT",
   "private": false,
   "scripts": {
