@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>X 글 주제 3채널 콘텐츠 생성기</title>
+    <meta
+      name="description"
+      content="X에 쓴 짧은 주제 하나로 Threads용 글, 구글 검색용 글, 블로그용 긴 원고를 한 번에 만드는 AI 콘텐츠 작업대"
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="X 글 주제 3채널 콘텐츠 생성기" />
+    <meta
+      property="og:description"
+      content="짧은 X 메모를 Threads, 구글 검색용 글, 블로그 원고로 바로 확장해보세요."
+    />
+    <meta property="og:image" content="/og-image.png" />
+    <meta property="og:url" content="/" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="X 글 주제 3채널 콘텐츠 생성기" />
+    <meta
+      name="twitter:description"
+      content="X 글 주제 하나로 Threads, 구글 검색용 글, 블로그 원고를 한 번에 생성합니다."
+    />
+    <meta name="twitter:image" content="/og-image.png" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="app">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">AI News Blog Workbench</p>
+          <h1>X 글 주제 하나로 3개 채널 글 만들기</h1>
+        </div>
+        <div class="status">
+          <span id="modeBadge">로컬 초안 모드</span>
+          <button id="resetButton" class="icon-button" type="button" title="초기화" aria-label="초기화">
+            ↺
+          </button>
+        </div>
+      </header>
+
+      <section id="newsDashboard" class="news-dashboard" aria-label="X 글 주제 3채널 콘텐츠 생성">
+        <div class="news-hero">
+          <div>
+            <p class="eyebrow">ONE IDEA CONTENT SYSTEM</p>
+            <h2>X 글 주제 하나로 Threads, 구글 검색용, 블로그용 글을 만든다</h2>
+            <p>
+              X에 올린 짧은 메모나 주제를 넣으면 각 플랫폼에 맞는 글로 분리해준다.
+              결과는 바로 복사해서 발행 준비를 할 수 있게 깔끔한 원고 중심으로 만든다.
+            </p>
+          </div>
+          <div class="news-steps" aria-label="사용 순서">
+            <span>1. X 주제 입력</span>
+            <span>2. 3개 글 생성</span>
+            <span>3. 결과 확인</span>
+            <span>4. 필요한 글 복사</span>
+          </div>
+        </div>
+
+        <div class="news-control-panel">
+          <div id="apiConnectionPanel" class="api-connection-panel" aria-live="polite">
+            <strong>API 상태 확인 중</strong>
+            <p>OpenAI 연결 상태와 하루 3번 제한을 확인하고 있습니다.</p>
+          </div>
+
+          <label for="seedTopicInput">X 글 주제 또는 짧은 메모</label>
+          <textarea
+            id="seedTopicInput"
+            class="seed-topic-input"
+            rows="7"
+            placeholder="예: AI 콘텐츠 자동화 앱을 만들었는데, X에 쓴 짧은 아이디어 하나를 Threads 글, 구글 검색용 글, 블로그 긴 글로 자동 변환해주는 흐름이 필요하다."
+          ></textarea>
+
+          <div class="subscriber-mode-notice">
+            하루 3번까지 AI 생성이 가능합니다. 입력한 X 주제 하나가 Threads, 구글 검색용, 블로그용 결과로 한 번에 생성됩니다.
+            AI가 초안을 생성하므로 발행 전 출처를 직접 확인하세요. 검색 노출과 인용 여부는 플랫폼 상황에 따라 달라집니다.
+            네이버에는 사람이 직접 올리는 수동 발행 보조 도구입니다.
+          </div>
+          <div id="simpleUsageStatus" class="usage-status">오늘 남은 생성 수를 확인하고 있습니다.</div>
+
+          <div class="news-actions">
+            <button id="generateBlogPackageButton" class="primary-button" type="button" disabled>3개 글 생성</button>
+            <button id="copyThreadsButton" class="secondary-button" type="button" disabled>Threads 복사</button>
+            <button id="copyGoogleButton" class="secondary-button" type="button" disabled>구글 글 복사</button>
+            <button id="copyBlogPostButton" class="secondary-button" type="button" disabled>블로그 원고 복사</button>
+            <button id="copyBlogPackageButton" class="secondary-button" type="button" disabled>전체 복사</button>
+          </div>
+
+          <div id="newsStatus" class="notice">
+            X에 쓴 글 주제나 짧은 메모를 입력한 뒤 3개 글 생성을 누르세요. 한도 초과 시 샘플 원고로 전환됩니다.
+          </div>
+          <div id="diagnosticsPanel" class="diagnostics-panel" aria-label="배포 상태 점검">
+            <div class="diagnostics-head">
+              <div>
+                <strong>상태 점검</strong>
+                <p>OpenAI 연결, 하루 제한, 3채널 콘텐츠 생성 API를 확인합니다.</p>
+              </div>
+              <span id="diagnosticsMeta">대기 중</span>
+            </div>
+            <button id="runDiagnosticsButton" class="secondary-button" type="button">상태 점검</button>
+            <div id="diagnosticsResult" class="diagnostics-result">아직 점검하지 않았다.</div>
+          </div>
+        </div>
+
+        <section id="blogPackageResult" class="blog-package-result" aria-live="polite">
+          <div class="empty compact-empty">3개 글을 생성하면 Threads, 구글 검색용, 블로그용 결과가 여기에 분리되어 표시된다.</div>
+        </section>
+      </section>
+
+      <details id="advancedTools" class="advanced-tools">
+        <summary>고급 도구</summary>
+        <div class="advanced-tools-body">
+
+      <section id="onboardingPanel" class="onboarding-panel" aria-label="첫 사용자 온보딩">
+        <div class="onboarding-copy">
+          <p class="eyebrow">PUBLIC READY WORKBENCH</p>
+          <h2>30초 초안 작업대</h2>
+          <p>템플릿을 누르면 입력값이 채워지고 결과가 바로 나온다.</p>
+          <div class="onboarding-actions">
+            <button id="startWorkbenchButton" class="primary-button" type="button">바로 시작</button>
+            <button id="sampleDataButton" class="secondary-button" type="button">예시 데이터 채우기</button>
+          </div>
+          <div class="template-actions" aria-label="30초 예시 템플릿">
+            <button id="templateAiAccountButton" class="template-button" type="button" data-template="ai-account">AI 계정용</button>
+            <button id="templateShortsButton" class="template-button" type="button" data-template="shorts">쇼츠용</button>
+            <button id="templateBlogButton" class="template-button" type="button" data-template="blog">블로그용</button>
+            <button id="templateProductButton" class="template-button" type="button" data-template="product">상품 추천용</button>
+          </div>
+          <div id="mobileFastPath" class="mobile-fast-path" aria-label="빠른 이동">
+            <button class="template-button" type="button" data-quick-jump="generator">주제 입력</button>
+            <button class="template-button" type="button" data-quick-jump="output">결과 보기</button>
+          </div>
+        </div>
+
+        <div class="onboarding-steps">
+          <h3>사용 순서 3단계</h3>
+          <ol>
+            <li>템플릿 버튼을 누르고 30초 안에 예시 결과를 본다</li>
+            <li>주제와 출처를 바꾸고 로컬 초안부터 만든다</li>
+            <li>결과를 캘린더에 저장하고 반응 좋은 글을 다음 생성에 반영한다</li>
+          </ol>
+        </div>
+
+        <div class="preview-card">
+          <span>예시 결과 미리보기</span>
+          <strong>AI 콘텐츠 자동화에서 먼저 봐야 할 3가지</strong>
+          <p>문제 제기, 직접 근거, 주의 표현을 분리하면 글이 훨씬 안정적으로 나온다</p>
+        </div>
+      </section>
+
+      <section class="layout">
+        <aside class="panel setup-panel">
+          <div class="panel-head">
+            <h2>말투 학습</h2>
+            <span id="sampleCount">샘플 0개</span>
+          </div>
+
+          <label for="voiceSamples">내가 예전에 쓴 X 글 샘플</label>
+          <textarea
+            id="voiceSamples"
+            rows="11"
+            placeholder="네가 실제로 쓴 글을 3~10개 붙여넣어줘. 글 사이에는 빈 줄을 넣으면 좋아."
+          ></textarea>
+
+          <div class="mini-grid">
+            <div>
+              <label for="dailyCount">하루 글 수</label>
+              <select id="dailyCount">
+                <option value="1">1개</option>
+                <option value="2" selected>2개</option>
+                <option value="3">3개</option>
+              </select>
+            </div>
+            <div>
+              <label for="hookMode">후킹</label>
+              <select id="hookMode">
+                <option value="auto">자동</option>
+                <option value="number">숫자</option>
+                <option value="confession">자백</option>
+                <option value="twist">반전</option>
+                <option value="empathy">공감</option>
+              </select>
+            </div>
+          </div>
+
+          <label for="positioning">내 포지셔닝</label>
+          <input
+            id="positioning"
+            type="text"
+            placeholder="예: AI 오래 굴리는 1인 사업자"
+          />
+
+          <button id="analyzeButton" class="secondary-button" type="button">말투 프로필 만들기</button>
+
+          <div id="voiceProfile" class="profile-box">
+            <p>샘플을 넣으면 문장 길이, 직설성, 줄바꿈, 댓글 유도 패턴을 뽑아낸다.</p>
+          </div>
+
+          <div class="preset-box">
+            <label for="presetName">말투 프리셋 이름</label>
+            <input id="presetName" type="text" placeholder="예: X 직설형, 블로그 리뷰형" />
+            <div class="button-row compact">
+              <button id="savePresetButton" class="secondary-button" type="button">프리셋 저장</button>
+              <button id="loadPresetButton" class="secondary-button" type="button">불러오기</button>
+            </div>
+            <label for="presetSelect">저장된 프리셋</label>
+            <select id="presetSelect">
+              <option value="">저장된 프리셋 없음</option>
+            </select>
+          </div>
+
+          <div class="backup-box">
+            <div class="panel-head compact-head">
+              <h2>데이터 백업</h2>
+              <span id="backupMeta">대기 중</span>
+            </div>
+            <div class="status-help">
+              저장 글, 리서치 보드, 콘텐츠 캘린더, 말투 프리셋을 JSON으로 내보내고 다시 가져온다.
+            </div>
+            <div class="button-row compact stack">
+              <button id="exportDataButton" class="secondary-button" type="button">JSON 내보내기</button>
+              <button id="importDataButton" class="secondary-button" type="button">JSON 가져오기</button>
+            </div>
+            <input id="importFile" class="hidden-file" type="file" accept="application/json,.json" />
+          </div>
+        </aside>
+
+        <section class="panel generator-panel">
+          <div class="panel-head">
+            <h2>주제 입력</h2>
+            <span id="topicCount">주제 0개</span>
+          </div>
+
+          <label for="contentMode">콘텐츠 모드</label>
+          <select id="contentMode">
+            <option value="x">X 글</option>
+            <option value="shorts">쇼츠 대본</option>
+            <option value="naver-blog">네이버 블로그</option>
+            <option value="product">상품 추천 글</option>
+            <option value="image-prompt">이미지 프롬프트</option>
+            <option value="hook">강한 훅</option>
+            <option value="comment">댓글 유도 문장</option>
+          </select>
+
+          <label for="topics">오늘 뽑고 싶은 주제</label>
+          <textarea
+            id="topics"
+            rows="8"
+            placeholder="한 줄에 하나씩 입력&#10;예: AI 글쓰기 자동화&#10;예: 혼자 일하는 사람의 콘텐츠 루틴&#10;예: 매일 X 글 쓰기가 어려운 이유"
+          ></textarea>
+
+          <div class="blog-fields">
+            <label for="sourceLinks">공식 출처 링크</label>
+            <textarea
+              id="sourceLinks"
+              rows="4"
+              placeholder="한 줄에 하나씩 입력&#10;예: 공식 사이트, 공식 문서, 가격표, GitHub, 보도자료"
+            ></textarea>
+
+            <label for="blogContext">직접 경험/캡처 메모</label>
+            <textarea
+              id="blogContext"
+              rows="5"
+              placeholder="직접 써본 느낌, 캡처한 화면, 넣고 싶은 사례를 적어줘. 비워두면 [직접 경험 추가] 자리로 남긴다."
+            ></textarea>
+          </div>
+
+          <div class="mini-grid three">
+            <div>
+              <label for="angleMode">각도</label>
+              <select id="angleMode">
+                <option value="auto">자동</option>
+                <option value="problem">문제 제기</option>
+                <option value="lesson">배운 점</option>
+                <option value="contrarian">반대 관점</option>
+              </select>
+            </div>
+            <div>
+              <label for="outputStyle">형식</label>
+              <select id="outputStyle">
+                <option value="short">짧은 글</option>
+                <option value="thread">스레드</option>
+              </select>
+            </div>
+            <div>
+              <label for="strictness">내 말투 강도</label>
+              <input id="strictness" type="range" min="1" max="3" value="2" />
+            </div>
+          </div>
+
+          <label for="generationMode">생성 방식</label>
+          <select id="generationMode">
+            <option value="local" selected>로컬 초안</option>
+            <option value="ai">AI 생성</option>
+          </select>
+
+          <div class="ai-guard">
+            <label for="aiAccessCode">관리자 코드</label>
+            <input
+              id="aiAccessCode"
+              type="password"
+              autocomplete="off"
+              placeholder="AI 생성용 관리자 코드"
+            />
+            <div id="aiLimitStatus" class="status-help">
+              하루 AI 생성 제한: 오늘 0/3회 사용
+            </div>
+          </div>
+
+          <div id="costNotice" class="safety-note">
+            공개 배포용 비용 주의: 로컬 초안은 비용이 없고, AI 생성은 연결된 OpenAI API 사용량을 소모한다.
+          </div>
+          <div id="generationSafety" class="safety-note warn">
+            긴 글 생성 경고: 블로그, 스레드, 여러 개 생성은 토큰을 더 많이 쓸 수 있다.
+          </div>
+
+          <div class="button-row">
+            <button id="generateButton" class="primary-button" type="button">오늘 글 생성</button>
+            <button id="promptButton" class="secondary-button" type="button">AI 프롬프트 복사</button>
+          </div>
+
+          <div id="notice" class="notice">
+            실제 AI 생성은 <code>node server.js</code>로 로컬 서버를 켜고 <code>OPENAI_API_KEY</code>를 설정하면 연결된다.
+          </div>
+        </section>
+
+        <section class="panel output-panel">
+          <div class="panel-head">
+            <h2>오늘의 큐</h2>
+            <span id="queueMeta">대기 중</span>
+          </div>
+          <div id="quickResultBar" class="quick-actions" aria-label="결과 빠른 작업">
+            <button id="copyBestButton" class="secondary-button" type="button" disabled>최고안 복사</button>
+            <button id="copyAllButton" class="secondary-button" type="button" disabled>전체 복사</button>
+            <button id="showCompareButton" class="secondary-button" type="button" disabled>비교 보기</button>
+            <button id="viewSavedButton" class="secondary-button" type="button" disabled>저장함 보기</button>
+            <button id="feedbackPromptButton" class="secondary-button" type="button" disabled>피드백 문구</button>
+          </div>
+          <div id="feedbackPromptPreview" class="feedback-preview" aria-live="polite">
+            결과를 만들면 X에 올릴 피드백 요청 문구가 여기 준비된다.
+          </div>
+          <div id="comparisonPanel" class="comparison-panel" aria-live="polite">
+            <div class="panel-head compact-head">
+              <h2>결과 비교</h2>
+              <span>훅, 말투, 복붙 점수 기준</span>
+            </div>
+            <div id="comparisonList" class="comparison-list">
+              <div class="empty compact-empty">결과를 만들면 비교표가 열린다</div>
+            </div>
+          </div>
+          <div id="naverBlogPackPanel" class="blog-pack-panel collapsed" aria-live="polite">
+            <div class="panel-head compact-head">
+              <div>
+                <h2>네이버 블로그 패키지</h2>
+                <p>주제만 넣으면 붙여넣기용 글 구조와 이미지 프롬프트를 한 번에 만든다.</p>
+              </div>
+              <button id="copyBlogPackButton" class="secondary-button" type="button">블로그 패키지 복사</button>
+            </div>
+            <div class="blog-pack-grid">
+              <section class="blog-pack-block">
+                <h3>훅 제목</h3>
+                <ul id="blogHookTitles"></ul>
+              </section>
+              <section class="blog-pack-block">
+                <h3>검색 유입용 제목</h3>
+                <ul id="blogSeoTitles"></ul>
+              </section>
+              <section class="blog-pack-block">
+                <h3>블로그 목차</h3>
+                <ol id="blogOutline"></ol>
+              </section>
+              <section class="blog-pack-block wide">
+                <h3>본문 초안</h3>
+                <pre id="blogDraft"></pre>
+              </section>
+              <section class="blog-pack-block">
+                <h3>직접 경험 입력 자리</h3>
+                <ul id="blogExperienceSlot"></ul>
+              </section>
+              <section class="blog-pack-block">
+                <h3>썸네일 문구</h3>
+                <ul id="blogThumbnailCopy"></ul>
+              </section>
+              <section class="blog-pack-block wide">
+                <h3>블로그 이미지 프롬프트</h3>
+                <ul id="blogImagePrompts"></ul>
+              </section>
+              <section class="blog-pack-block">
+                <h3>키워드 전략</h3>
+                <ul id="blogKeywordStrategy"></ul>
+              </section>
+              <section class="blog-pack-block">
+                <h3>검색 의도</h3>
+                <ul id="blogSearchIntent"></ul>
+              </section>
+              <section class="blog-pack-block">
+                <h3>제목 전략</h3>
+                <ul id="blogTitleStrategy"></ul>
+              </section>
+              <section class="blog-pack-block">
+                <h3>이미지 삽입 위치</h3>
+                <ol id="blogImageSlots"></ol>
+              </section>
+              <section class="blog-pack-block">
+                <h3>출처 신뢰도 체크</h3>
+                <ul id="blogTrustChecks"></ul>
+              </section>
+              <section class="blog-pack-block">
+                <h3>인용 준비 점수</h3>
+                <div id="blogCitationScore" class="citation-score"></div>
+              </section>
+              <section class="blog-pack-block">
+                <h3>상단 3줄 요약</h3>
+                <ul id="blogSummaryLines"></ul>
+              </section>
+              <section class="blog-pack-block">
+                <h3>Q&A 섹션</h3>
+                <ul id="blogQaSection"></ul>
+              </section>
+              <section class="blog-pack-block wide">
+                <h3>비교표</h3>
+                <div id="blogComparisonTable"></div>
+              </section>
+              <section class="blog-pack-block">
+                <h3>공식 출처 근거 박스</h3>
+                <ul id="blogEvidenceBox"></ul>
+              </section>
+              <section class="blog-pack-block">
+                <h3>직접 경험 박스</h3>
+                <ul id="blogExperienceBox"></ul>
+              </section>
+              <section class="blog-pack-block">
+                <h3>업데이트 날짜</h3>
+                <div id="blogUpdateDate" class="date-box"></div>
+              </section>
+              <section class="blog-pack-block">
+                <h3>7일 블로그 캘린더</h3>
+                <ol id="blogSevenDayCalendar"></ol>
+              </section>
+              <section class="blog-pack-block wide">
+                <h3>네이버 블로그 미리보기</h3>
+                <div id="blogNaverPreview" class="naver-preview"></div>
+              </section>
+            </div>
+          </div>
+          <div id="queue" class="queue" aria-live="polite"></div>
+
+          <div class="library-block">
+            <div class="panel-head library-head">
+              <h2>저장/검색</h2>
+              <span id="savedMeta">저장 0개</span>
+            </div>
+            <label for="savedSearch">저장한 글 검색</label>
+            <input id="savedSearch" type="text" placeholder="주제, 본문, 모드로 검색" />
+            <div class="status-help">발행 완료와 반응 좋음 표시를 저장해 다음 글감에 다시 쓴다.</div>
+            <div id="savedLibrary" class="saved-library" aria-live="polite"></div>
+          </div>
+        </section>
+      </section>
+
+      <section class="workflow-grid" aria-label="리서치와 콘텐츠 운영">
+        <section class="panel research-panel">
+          <div class="panel-head">
+            <h2>리서치 보드</h2>
+            <span id="researchMeta">대기 중</span>
+          </div>
+          <div class="status-help">
+            현재 주제를 공식 출처 후보, 핵심 근거, 주의 표현, 글에 넣을 포인트로 정리한다.
+          </div>
+          <div class="button-row compact">
+            <button id="researchButton" class="secondary-button" type="button">리서치 보드 만들기</button>
+            <button id="clearResearchButton" class="secondary-button" type="button">비우기</button>
+          </div>
+          <div id="researchBoard" class="research-board" aria-live="polite"></div>
+        </section>
+
+        <section class="panel calendar-panel">
+          <div class="panel-head">
+            <h2>콘텐츠 캘린더</h2>
+            <span id="calendarMeta">일정 0개</span>
+          </div>
+          <div class="status-help">
+            생성한 글을 날짜별로 저장하고 작성 전, 작성 완료, 발행 완료, 반응 좋음 상태로 관리한다.
+          </div>
+          <div class="calendar-status-legend">
+            <span>작성 전</span>
+            <span>작성 완료</span>
+            <span>발행 완료</span>
+            <span>반응 좋음</span>
+          </div>
+          <div id="contentCalendar" class="content-calendar" aria-live="polite"></div>
+        </section>
+      </section>
+
+        </div>
+      </details>
+    </main>
+
+    <script src="./script.js"></script>
+  </body>
+</html>

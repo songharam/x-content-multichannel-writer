@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+build/
+coverage/
+*.log
+server.out.log
+server.err.log
+netlify-deploy-package.zip
+.netlify/
+.DS_Store
+Thumbs.db
+

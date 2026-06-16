@@ -1,0 +1,33 @@
+[build]
+  publish = "."
+  functions = "netlify/functions"
+
+[[redirects]]
+  from = "/api/health"
+  to = "/.netlify/functions/health"
+  status = 200
+
+[[redirects]]
+  from = "/api/generate"
+  to = "/.netlify/functions/generate"
+  status = 200
+
+[[redirects]]
+  from = "/api/news"
+  to = "/.netlify/functions/news"
+  status = 200
+
+[[redirects]]
+  from = "/api/topics"
+  to = "/.netlify/functions/topics"
+  status = 200
+
+[[redirects]]
+  from = "/api/blog-package"
+  to = "/.netlify/functions/blog-package"
+  status = 200
+
+[[redirects]]
+  from = "/api/generate-images"
+  to = "/.netlify/functions/generate-images"
+  status = 200

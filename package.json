@@ -1,0 +1,13 @@
+{
+  "name": "x-content-multichannel-writer",
+  "version": "1.0.0",
+  "description": "A small OpenAI-powered web app that turns one X post idea into Threads, Google search, and long-form blog drafts.",
+  "license": "MIT",
+  "private": false,
+  "scripts": {
+    "start": "node server.js",
+    "check": "node --check script.js && node --check server.js && node --check lib/app-api.js && node --check netlify/functions/health.js && node --check netlify/functions/generate.js && node --check netlify/functions/news.js && node --check netlify/functions/topics.js && node --check netlify/functions/blog-package.js && node --check netlify/functions/generate-images.js && node --check content-system/scripts/verify-workbench-ui.mjs && node --check content-system/scripts/package-netlify.mjs",
+    "package:netlify": "node content-system/scripts/package-netlify.mjs",
+    "test": "node --test content-system/scripts/*.test.mjs"
+  }
+}
