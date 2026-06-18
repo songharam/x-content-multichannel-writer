@@ -4,10 +4,13 @@ import fs from "node:fs";
 
 const index = fs.readFileSync(new URL("../../index.html", import.meta.url), "utf8");
 const script = fs.readFileSync(new URL("../../script.js", import.meta.url), "utf8");
+const styles = fs.readFileSync(new URL("../../styles.css", import.meta.url), "utf8");
 const ogImageExists = fs.existsSync(new URL("../../og-image.png", import.meta.url));
 const publicDashboard = index.slice(index.indexOf('id="newsDashboard"'), index.indexOf('<details id="advancedTools"'));
 
 test("public UI is a simple one-topic to three-channel writing app", () => {
+  assert.match(index, /Naver Google Threads Writer/);
+
   for (const id of [
     "newsDashboard",
     "seedTopicInput",
@@ -16,6 +19,7 @@ test("public UI is a simple one-topic to three-channel writing app", () => {
     "copyThreadsButton",
     "copyGoogleButton",
     "copyBlogPostButton",
+    "copySourceGuideButton",
     "copyBlogPackageButton",
     "simpleUsageStatus",
     "diagnosticsPanel",
@@ -30,12 +34,13 @@ test("public UI is a simple one-topic to three-channel writing app", () => {
     "콘텐츠 주제 하나로",
     "스레드",
     "구글 검색용",
-    "네이버 블로그용",
+    "네이버 원고 복사",
     "하루 3번",
     "3개 글 생성",
     "스레드 복사",
     "구글 글 복사",
     "네이버 원고 복사",
+    "출처 후보 복사",
     "전체 복사",
   ]) {
     assert.match(publicDashboard, new RegExp(text));
@@ -74,7 +79,9 @@ test("public UI script uses one seed text and the blog-package API for all three
     "copyThreadsPost",
     "copyGoogleArticle",
     "copyBlogPost",
+    "copySourceCaptureGuide",
     "copySimpleBlogPackage",
+    "blogPackageResult?.scrollIntoView",
     "seedText",
     "contentType",
     "multichannel-content",
@@ -90,6 +97,22 @@ test("public UI script uses one seed text and the blog-package API for all three
   assert.match(script, /generateBlogPackageButton\?\.addEventListener\("click", generateContentExpansionPackage\)/);
 });
 
+test("public UI clears stale generated results when the seed text changes", () => {
+  const inputHandlerStart = script.indexOf('seedTopicInput?.addEventListener("input"');
+  assert.ok(inputHandlerStart > 0, "seed input handler should exist");
+  const inputHandlerEnd = script.indexOf("});", inputHandlerStart);
+  const inputHandler = script.slice(inputHandlerStart, inputHandlerEnd + 3);
+
+  for (const token of [
+    "simpleBlogPackage = null",
+    "localStorage.removeItem(STORAGE.simpleBlogPackage)",
+    "renderBlogPackageResult(null)",
+    "setNewsStatus",
+  ]) {
+    assert.ok(inputHandler.includes(token), `missing ${token}`);
+  }
+});
+
 test("public UI renders separated copy-ready blocks for Naver, Google, and Threads", () => {
   for (const token of [
     "content-result-grid",
@@ -100,12 +123,21 @@ test("public UI renders separated copy-ready blocks for Naver, Google, and Threa
     "copyThreadsButton",
     "copyGoogleButton",
     "copyBlogPostButton",
+    "copySourceGuideButton",
     "blog-copy-preview",
+    "source-capture-panel",
+    "sourceCaptureGuide",
+    "renderSourceCaptureGuide",
     "copy-success",
     "copy-failed",
   ]) {
     assert.ok(script.includes(token), `missing ${token}`);
   }
+
+  assert.match(styles, /grid-template-rows:\s*auto minmax\(0,\s*1fr\) auto/);
+  assert.match(styles, /\.content-result-block \.blog-copy-preview/);
+  assert.match(styles, /\.source-capture-panel/);
+  assert.match(styles, /\.news-hero h2/);
 });
 
 test("public UI has a clipboard fallback when browser clipboard permission fails", () => {

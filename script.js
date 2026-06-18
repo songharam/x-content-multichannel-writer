@@ -100,6 +100,7 @@ const copyCleanBlogButton = $("#copyCleanBlogButton");
 const copyThreadsButton = $("#copyThreadsButton");
 const copyGoogleButton = $("#copyGoogleButton");
 const copyBlogPostButton = $("#copyBlogPostButton");
+const copySourceGuideButton = $("#copySourceGuideButton");
 const copyImageSlotsButton = $("#copyImageSlotsButton");
 const copyBlogPackageButton = $("#copyBlogPackageButton");
 const generateImagesButton = $("#generateImagesButton");
@@ -840,6 +841,9 @@ async function generateContentExpansionPackage() {
   }
 
   setNewsBusy(true, "3개 글 생성 중");
+  simpleBlogPackage = null;
+  localStorage.removeItem(STORAGE.simpleBlogPackage);
+  renderBlogPackageResult(null);
 
   try {
     const data = await postJson("/api/blog-package", simpleApiPayload({ seedText }));
@@ -850,6 +854,7 @@ async function generateContentExpansionPackage() {
     localStorage.setItem(STORAGE.seedText, seedText);
     renderBlogPackageResult(simpleBlogPackage);
     updateSimpleWorkflowButtons();
+    blogPackageResult?.scrollIntoView({ behavior: "smooth", block: "start" });
     const fallbackText = data.fallbackReason ? ` ${data.fallbackReason}` : "";
     setNewsStatus(`네이버, 구글 검색용 글, 스레드 원고를 만들었습니다. 필요한 결과를 복사해서 사용하세요.${fallbackText}`);
   } catch (error) {
@@ -1091,10 +1096,12 @@ function renderContentExpansionResult(blogPackage = {}) {
   const threadsPost = blogPackage.threadsPost || {};
   const googleArticle = blogPackage.googleArticle || {};
   const blogPost = blogPackage.blogPost || {};
+  const sourceCaptureGuide = blogPackage.sourceCaptureGuide || {};
   const threadsPreview = threadsPost.copyText || [threadsPost.hook, ...(threadsPost.posts || []), threadsPost.cta].filter(Boolean).join("\n\n");
   const googlePreview = googleArticle.copyText || [googleArticle.title, googleArticle.metaDescription, googleArticle.body].filter(Boolean).join("\n\n");
   const blogPreview = blogPost.copyText || [blogPost.title, blogPost.body].filter(Boolean).join("\n\n");
   const safetyNotes = Array.isArray(blogPackage.safetyNotes) ? blogPackage.safetyNotes : [];
+  const sourceGuidePanel = renderSourceCaptureGuide(sourceCaptureGuide);
 
   blogPackageResult.innerHTML = `
     <div class="content-result-grid">
@@ -1104,9 +1111,9 @@ function renderContentExpansionResult(blogPackage = {}) {
             <span class="channel-badge">네이버</span>
             <h3>${escapeHtml(blogPost.title || "네이버 블로그용 긴 원고")}</h3>
           </div>
-          <button class="secondary-button" type="button" data-action="copy-blog-post">네이버 원고 복사</button>
         </div>
         <div class="blog-copy-preview">${renderReadablePostPreview(blogPreview)}</div>
+        <button class="secondary-button" type="button" data-action="copy-blog-post">네이버 원고 복사</button>
       </article>
 
       <article class="content-result-block">
@@ -1115,10 +1122,10 @@ function renderContentExpansionResult(blogPackage = {}) {
             <span class="channel-badge">구글</span>
             <h3>${escapeHtml(googleArticle.title || "구글 검색용 글")}</h3>
           </div>
-          <button class="secondary-button" type="button" data-action="copy-google">구글 글 복사</button>
         </div>
         <p class="copy-preview">${escapeHtml(googleArticle.metaDescription || "")}</p>
         <div class="blog-copy-preview">${renderReadablePostPreview(googlePreview)}</div>
+        <button class="secondary-button" type="button" data-action="copy-google">구글 글 복사</button>
       </article>
 
       <article class="content-result-block">
@@ -1127,9 +1134,9 @@ function renderContentExpansionResult(blogPackage = {}) {
             <span class="channel-badge">스레드</span>
             <h3>${escapeHtml(threadsPost.hook || "스레드용 훅 글")}</h3>
           </div>
-          <button class="secondary-button" type="button" data-action="copy-threads">스레드 복사</button>
         </div>
         <div class="blog-copy-preview">${renderReadablePostPreview(threadsPreview)}</div>
+        <button class="secondary-button" type="button" data-action="copy-threads">스레드 복사</button>
       </article>
     </div>
     ${
@@ -1139,6 +1146,49 @@ function renderContentExpansionResult(blogPackage = {}) {
             .join("")}</ul></aside>`
         : ""
     }
+    ${sourceGuidePanel}
+  `;
+}
+
+function renderSourceCaptureGuide(sourceCaptureGuide = {}) {
+  const officialSources = Array.isArray(sourceCaptureGuide.officialSources) ? sourceCaptureGuide.officialSources : [];
+  const searchQueries = Array.isArray(sourceCaptureGuide.searchQueries) ? sourceCaptureGuide.searchQueries : [];
+  const captureTargets = Array.isArray(sourceCaptureGuide.captureTargets) ? sourceCaptureGuide.captureTargets : [];
+  const verificationNotes = Array.isArray(sourceCaptureGuide.verificationNotes) ? sourceCaptureGuide.verificationNotes : [];
+  const hasGuide = officialSources.length || searchQueries.length || captureTargets.length || verificationNotes.length;
+  if (!hasGuide) return "";
+
+  const officialList = officialSources
+    .map((item) => {
+      const label = escapeHtml(item.label || item.name || "출처 후보");
+      const url = item.url ? `<a href="${escapeHtml(item.url)}" target="_blank" rel="noreferrer">${escapeHtml(item.url)}</a>` : "<span>직접 검색 필요</span>";
+      const whyUse = item.whyUse ? `<p>${escapeHtml(item.whyUse)}</p>` : "";
+      return `<li><strong>${label}</strong>${url}${whyUse}</li>`;
+    })
+    .join("");
+  const queryList = searchQueries.map((item) => `<li>${escapeHtml(item)}</li>`).join("");
+  const captureList = captureTargets
+    .map((item) => `<li><strong>${escapeHtml(item.label || "캡처 후보")}</strong><p>${escapeHtml(item.whatToCapture || "")}</p></li>`)
+    .join("");
+  const noteList = verificationNotes.map((item) => `<li>${escapeHtml(item)}</li>`).join("");
+
+  return `
+    <aside class="source-capture-panel" aria-label="출처와 캡처 후보">
+      <div class="source-capture-head">
+        <div>
+          <span class="channel-badge">출처</span>
+          <h3>출처 · 캡처 후보</h3>
+          <p>AI 이미지 대신 공식 페이지, 검색 결과, 직접 사용 화면을 캡처하기 위한 확인 목록입니다.</p>
+        </div>
+        <button class="secondary-button" type="button" data-action="copy-source-guide">출처 후보 복사</button>
+      </div>
+      <div class="source-capture-grid">
+        <section><h4>공식 출처 후보</h4><ul>${officialList}</ul></section>
+        <section><h4>검색 키워드</h4><ul>${queryList}</ul></section>
+        <section><h4>캡처 후보</h4><ul>${captureList}</ul></section>
+        <section><h4>확인 필요</h4><ul>${noteList}</ul></section>
+      </div>
+    </aside>
   `;
 }
 
@@ -1423,6 +1473,7 @@ function getContentExpansionCopyText(channel) {
   if (channel === "threads") return simpleBlogPackage.threadsPost?.copyText || "";
   if (channel === "google") return simpleBlogPackage.googleArticle?.copyText || "";
   if (channel === "blog") return simpleBlogPackage.blogPost?.copyText || "";
+  if (channel === "source") return simpleBlogPackage.sourceCaptureGuide?.copyText || "";
   return simpleBlogPackage.copyText || "";
 }
 
@@ -1445,6 +1496,13 @@ async function copyBlogPost(button = null) {
   if (!text) return;
   await writeClipboardText(text, { button });
   setNewsStatus("블로그 원고를 복사했습니다.");
+}
+
+async function copySourceCaptureGuide(button = null) {
+  const text = getContentExpansionCopyText("source");
+  if (!text) return;
+  await writeClipboardText(text, { button });
+  setNewsStatus("출처와 캡처 후보를 복사했습니다.");
 }
 
 async function copySimpleBlogPackage(button = null) {
@@ -1897,6 +1955,7 @@ function updateSimpleWorkflowButtons() {
   if (copyThreadsButton) copyThreadsButton.disabled = simpleWorkflowBusy || !hasContentPackage;
   if (copyGoogleButton) copyGoogleButton.disabled = simpleWorkflowBusy || !hasContentPackage;
   if (copyBlogPostButton) copyBlogPostButton.disabled = simpleWorkflowBusy || !hasContentPackage;
+  if (copySourceGuideButton) copySourceGuideButton.disabled = simpleWorkflowBusy || !hasContentPackage || !simpleBlogPackage?.sourceCaptureGuide?.copyText;
   if (copyImageSlotsButton) copyImageSlotsButton.disabled = simpleWorkflowBusy || !hasPackage;
   if (copyBlogPackageButton) copyBlogPackageButton.disabled = simpleWorkflowBusy || !hasPackage;
   if (generateImagesButton) generateImagesButton.disabled = simpleWorkflowBusy || !hasPackage || getAudienceMode() !== "admin";
@@ -4617,7 +4676,11 @@ fetchTopicsButton?.addEventListener("click", fetchTodayTopics);
 fetchNewsButton?.addEventListener("click", fetchTodayAiNews);
 seedTopicInput?.addEventListener("input", () => {
   localStorage.setItem(STORAGE.seedText, getSeedText());
+  simpleBlogPackage = null;
+  localStorage.removeItem(STORAGE.simpleBlogPackage);
+  renderBlogPackageResult(null);
   updateSimpleWorkflowButtons();
+  setNewsStatus("입력이 바뀌어서 이전 생성 결과를 비웠다. 새 내용으로 3개 글 생성을 눌러주세요.");
 });
 categorySelect?.addEventListener("change", () => {
   localStorage.setItem(STORAGE.categoryId, categorySelect.value);
@@ -4643,12 +4706,14 @@ blogPackageResult?.addEventListener("click", (event) => {
   if (action === "copy-threads") copyThreadsPost(copyButton);
   if (action === "copy-google") copyGoogleArticle(copyButton);
   if (action === "copy-blog-post") copyBlogPost(copyButton);
+  if (action === "copy-source-guide") copySourceCaptureGuide(copyButton);
   if (action === "copy-clean-blog") copyNaverCleanPost(copyButton);
 });
 copyBodyButton?.addEventListener("click", () => copySimpleBody(copyBodyButton));
 copyThreadsButton?.addEventListener("click", () => copyThreadsPost(copyThreadsButton));
 copyGoogleButton?.addEventListener("click", () => copyGoogleArticle(copyGoogleButton));
 copyBlogPostButton?.addEventListener("click", () => copyBlogPost(copyBlogPostButton));
+copySourceGuideButton?.addEventListener("click", () => copySourceCaptureGuide(copySourceGuideButton));
 copyImageSlotsButton?.addEventListener("click", copySimpleImageSlots);
 copyBlogPackageButton?.addEventListener("click", () => copySimpleBlogPackage(copyBlogPackageButton));
 generateImagesButton?.addEventListener("click", generateBlogImages);

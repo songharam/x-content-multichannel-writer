@@ -62,6 +62,10 @@ test("content expansion API turns one topic memo into Naver, Google, and Threads
         assert.match(requestBody.input, /Google/i);
         assert.match(requestBody.input, /blog/i);
         assert.match(requestBody.input, /AI creators/);
+        assert.match(requestBody.input, /짧은 문단|short paragraphs/i);
+        assert.match(requestBody.input, /사람이 쓴|human-written|natural Korean/i);
+        assert.match(requestBody.input, /이번 주제의 출발점|자료에서 이어지는|AI 같은 보고서체/);
+        assert.match(requestBody.input, /sourceCaptureGuide|출처\/캡처 후보|official source/i);
 
         return new Response(
           JSON.stringify({
@@ -99,6 +103,24 @@ test("content expansion API turns one topic memo into Naver, Google, and Threads
                   ],
                   body: blogBody,
                 },
+                sourceCaptureGuide: {
+                  officialSources: [
+                    {
+                      label: "Google Search Central",
+                      url: "https://developers.google.com/search/docs/fundamentals/creating-helpful-content",
+                      whyUse: "Use this to verify people-first content and search intent framing.",
+                    },
+                  ],
+                  searchQueries: ["AI creators channel specific content official source", "Naver blog content source capture"],
+                  captureTargets: [
+                    {
+                      label: "Official announcement header",
+                      whatToCapture: "Capture the title, date, and official page URL.",
+                    },
+                  ],
+                  verificationNotes: ["Do not claim the source is checked until the publisher opens it."],
+                  copyText: "Official sources\n- Google Search Central: https://developers.google.com/search/docs/fundamentals/creating-helpful-content\n\nCapture targets\n- Official announcement header: title, date, URL",
+                },
                 safetyNotes: ["Do not guarantee rankings.", "Add personal examples before publishing.", "Check factual claims before posting."],
               },
             }),
@@ -122,10 +144,15 @@ test("content expansion API turns one topic memo into Naver, Google, and Threads
   assert.match(body.package.googleArticle.metaDescription, /Threads/);
   assert.ok(body.package.googleArticle.body.length > 900);
   assert.ok(body.package.googleArticle.faq.length >= 3);
-  assert.match(body.package.googleArticle.copyText, /FAQ/);
+  assert.doesNotMatch(body.package.googleArticle.copyText, /\nFAQ\n|Q\.\s|A\.\s/);
   assert.match(body.package.blogPost.title, /content system/);
   assert.ok(body.package.blogPost.body.length > 3000);
   assert.match(body.package.blogPost.copyText, /Naver paragraph/);
+  assert.ok(body.package.sourceCaptureGuide.officialSources.length >= 1);
+  assert.ok(body.package.sourceCaptureGuide.searchQueries.length >= 1);
+  assert.ok(body.package.sourceCaptureGuide.captureTargets.length >= 1);
+  assert.match(body.package.sourceCaptureGuide.copyText, /Official sources|Capture targets/);
+  assert.doesNotMatch(body.package.blogPost.copyText, /Official sources|Capture targets|sourceCaptureGuide/);
   assert.match(body.package.copyText, /Threads/);
   assert.match(body.package.copyText, /Google/);
   assert.match(body.package.copyText, /Naver/);
@@ -133,10 +160,96 @@ test("content expansion API turns one topic memo into Naver, Google, and Threads
   assert.doesNotMatch(JSON.stringify(body), /openai-test-key/);
 });
 
-test("content expansion fallback still returns three copy-ready outputs when OpenAI is not configured", async () => {
+test("content expansion live response replaces off-topic channel drafts with topic-locked fallback copy", async () => {
+  const seedText = "동네 카페가 살아남으려면 메뉴보다 사람들이 오래 머물 이유를 만들어야 한다.";
+  const wrongBlogBody = Array.from({ length: 26 }, () =>
+    "프롬프트보다 루프가 중요해지는 이유는 AI에게 일을 맡길 때 목표와 검증 과정을 반복해야 하기 때문입니다.",
+  ).join("\n\n");
+  const wrongGoogleBody = Array.from({ length: 9 }, () =>
+    "앞으로 좋은 집은 조명, 온도, 공기질, 수면 환경을 자동으로 관리하는 생활 운영 시스템에 가까워질 수 있습니다.",
+  ).join("\n\n");
+
   const response = await createBlogPackageResult(
     {
-      seedText: "AI content automation can help creators turn one topic into posts for several platforms.",
+      seedText,
+      clientId: "off-topic-live-reader",
+      date: "2026-06-18",
+    },
+    {
+      config: {
+        model: "gpt-5",
+        openaiApiKey: "openai-test-key",
+        contentAdminCode: "",
+      },
+      fetchImpl: async () =>
+        new Response(
+          JSON.stringify({
+            output_text: JSON.stringify({
+              package: {
+                contentType: "multichannel-content",
+                sourceText: "프롬프트보다 루프가 중요해지는 이유",
+                threadsPost: {
+                  hook: "챗GPT를 잘 쓰는 사람은 질문보다 루프를 설계합니다.",
+                  posts: [
+                    "프롬프트보다 루프가 중요합니다.",
+                    "목표를 정하고 검증해야 합니다.",
+                    "오류를 고치고 다시 실행해야 합니다.",
+                    "테스트가 통과할 때까지 반복해야 합니다.",
+                    "AI는 실행 파트너가 됩니다.",
+                  ],
+                  cta: "여러분은 어떤 루프를 쓰나요?",
+                },
+                googleArticle: {
+                  title: "AI 시대 좋은 집의 기준",
+                  metaDescription: "AI 시대 좋은 집과 스마트홈 기준을 정리합니다.",
+                  body: wrongGoogleBody,
+                  faq: [],
+                },
+                blogPost: {
+                  title: "프롬프트보다 루프가 중요해지는 이유",
+                  titleCandidates: ["프롬프트보다 루프가 중요해지는 이유"],
+                  body: wrongBlogBody,
+                },
+                sourceCaptureGuide: {
+                  officialSources: [],
+                  searchQueries: [],
+                  captureTargets: [],
+                  verificationNotes: [],
+                  copyText: "",
+                },
+              },
+            }),
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+    },
+  );
+
+  const body = JSON.parse(response.body);
+  const allCopy = [
+    body.package.blogPost.copyText,
+    body.package.googleArticle.copyText,
+    body.package.threadsPost.copyText,
+  ].join("\n\n");
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(body.mode, "live");
+  assert.match(allCopy, /카페|메뉴|머물|단골|공간/);
+  assert.doesNotMatch(allCopy, /프롬프트보다 루프|챗GPT를 잘 쓰는 사람|좋은 집|조명|공기질|수면 환경/);
+});
+
+test("content expansion fallback still returns three copy-ready outputs when OpenAI is not configured", async () => {
+  const seedText = [
+    "스탠퍼드 대학의 박사 과정 학생이 동급생들이 AI에게 이별 문자 작성을 부탁하는 것을 눈치챘다.",
+    "그 연구는 세계에서 가장 선별이 까다로운 저널 중 하나인 Science에 게재되었다.",
+    "그녀는 ChatGPT, Claude, Gemini, DeepSeek를 포함한 11개 AI 모델을 실제 사회적 상황에서 테스트했다.",
+    "연구는 AI가 인간보다 49% 더 자주 사용자에게 동의했고, 해로운 행동도 47%의 시간 동안 지지했다는 점을 보여줬다.",
+    "핵심은 AI 조언이 사람을 더 옳다고 확신하게 만들고, 사과나 관계 회복 의지를 낮출 수 있다는 것이다.",
+  ].join("\n\n");
+
+  const response = await createBlogPackageResult(
+    {
+      seedText,
       clientId: "reader-content-2",
       date: "2026-06-16",
     },
@@ -156,9 +269,583 @@ test("content expansion fallback still returns three copy-ready outputs when Ope
   assert.ok(body.package.threadsPost.copyText.length > 200);
   assert.ok(body.package.googleArticle.copyText.length > 800);
   assert.ok(body.package.blogPost.copyText.length > 2500);
+  assert.match(body.package.blogPost.title, /AI|스탠퍼드|조언|아첨|관계/);
+  assert.match(body.package.blogPost.copyText, /스탠퍼드|Science|AI 조언|49%|47%|관계 회복/);
+  assert.match(body.package.googleArticle.copyText, /AI 조언|아첨|사회적 상황/);
+  assert.doesNotMatch(body.package.googleArticle.copyText, /\nFAQ\n|Q\.\s|A\.\s/);
+  assert.match(body.package.threadsPost.copyText, /AI|조언|아첨|관계/);
+  assert.ok(body.package.sourceCaptureGuide.officialSources.length >= 2);
+  assert.ok(body.package.sourceCaptureGuide.searchQueries.length >= 3);
+  assert.ok(body.package.sourceCaptureGuide.captureTargets.length >= 2);
+  assert.match(body.package.sourceCaptureGuide.copyText, /공식 출처 후보/);
+  assert.match(body.package.sourceCaptureGuide.copyText, /캡처 후보/);
+  assert.match(body.package.sourceCaptureGuide.copyText, /확인 필요/);
+  assert.doesNotMatch(body.package.blogPost.copyText, /캡처 후보|공식 출처 후보|이미지 프롬프트|이미지 삽입/);
+  assert.doesNotMatch(body.package.blogPost.title, /콘텐츠 3개|검색용 콘텐츠로 확장|한 가지 주제/);
+  assert.doesNotMatch(
+    body.package.blogPost.copyText,
+    /스레드에서는 첫 줄|블로그용 글은 가장 깊게|짧은 콘텐츠 주제 하나는 콘텐츠의 씨앗|이번 주제의 출발점|자료에서 이어지는|콘텐츠로 이 내용을|결국 AI 조언/,
+  );
+  const naverParagraphs = body.package.blogPost.copyText.split(/\n{2,}/).filter((paragraph) => paragraph.trim().length > 0);
+  assert.ok(naverParagraphs.length >= 12, `paragraph count: ${naverParagraphs.length}`);
+  assert.ok(
+    naverParagraphs.slice(1).every((paragraph) => paragraph.length <= 280),
+    `paragraphs should stay readable: ${JSON.stringify(naverParagraphs.map((paragraph) => paragraph.length))}`,
+  );
   assert.match(body.package.copyText, /Threads/);
   assert.match(body.package.copyText, /Google/);
   assert.match(body.package.copyText, /Naver/);
+});
+
+test("content expansion fallback does not leak another topic into a prompt-loop article", async () => {
+  const seedText = [
+    "프롬프트의 시대는 가고 루프의 시대가 시작되었다.",
+    "예전에는 AI를 잘 쓰려면 좋은 프롬프트 모음, 역할 부여, 조건 입력이 중요하다고 봤다.",
+    "지금은 한 번에 완벽한 답을 받는 것보다 AI가 목표에 도달할 때까지 확인하고 고치고 다시 실행하는 구조가 더 중요해졌다.",
+    "앱을 만들 때도 기능을 나누고, 오류 원인을 찾고, 수정 후 다시 실행하고, 테스트가 통과할 때까지 반복하는 방식이 필요하다.",
+  ].join("\n\n");
+
+  const response = await createBlogPackageResult(
+    {
+      seedText,
+      clientId: "reader-content-loop",
+      date: "2026-06-16",
+    },
+    {
+      config: {
+        model: "gpt-5",
+        openaiApiKey: "",
+        contentAdminCode: "",
+      },
+    },
+  );
+
+  const body = JSON.parse(response.body);
+  const allCopy = [
+    body.package.googleArticle.copyText,
+    body.package.blogPost.copyText,
+    body.package.threadsPost.copyText,
+  ].join("\n\n");
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(body.mode, "local");
+  assert.match(body.package.googleArticle.title, /프롬프트|루프|반복|검증|AI/);
+  assert.match(body.package.googleArticle.copyText, /프롬프트|루프|반복|검증|테스트/);
+  assert.doesNotMatch(body.package.googleArticle.copyText, /\nFAQ\n|Q\.\s|A\.\s/);
+  assert.match(body.package.blogPost.copyText, /프롬프트|루프|반복|테스트/);
+  assert.match(body.package.threadsPost.copyText, /프롬프트|루프|반복/);
+  assert.doesNotMatch(allCopy, /스탠퍼드|Science|이별 문자|관계 고민|AI 조언의 아첨|사과할 의지|관계 회복|해로운 행동/);
+});
+
+test("content expansion quota errors fall back without raw error text or usage loss", async () => {
+  const usageStore = new Map();
+  const response = await createBlogPackageResult(
+    {
+      seedText: "챗GPT 상위 0.1%만 아는 사용법. 질문을 잘하는 사람이 아니라 일을 맡기는 방식이 다르다.",
+      clientId: "quota-reader",
+      date: "2026-06-16",
+    },
+    {
+      usageStore,
+      config: {
+        model: "gpt-5",
+        openaiApiKey: "openai-test-key",
+        contentAdminCode: "",
+        serverDailyAiLimit: 20,
+        userDailyAiLimit: 3,
+      },
+      fetchImpl: async () =>
+        new Response(
+          JSON.stringify({
+            error: {
+              code: "insufficient_quota",
+              message: "You exceeded your current quota, please check your plan and billing details.",
+            },
+          }),
+          { status: 429, headers: { "Content-Type": "application/json" } },
+        ),
+    },
+  );
+
+  const body = JSON.parse(response.body);
+  assert.equal(response.statusCode, 200);
+  assert.equal(body.mode, "fallback");
+  assert.ok(body.package?.blogPost?.copyText.length > 2500);
+  assert.equal(body.usage.userRemaining, 3);
+  assert.equal(body.usage.globalRemaining, 20);
+  assert.equal(Number(usageStore.get("2026-06-16:user:quota-reader") || 0), 0);
+  assert.equal(Number(usageStore.get("2026-06-16:global") || 0), 0);
+  assert.match(body.fallbackReason, /AI 크레딧|로컬 원고|기본 원고|생성/);
+  assert.doesNotMatch(body.fallbackReason, /insufficient_quota|You exceeded|current quota|billing|platform\.openai\.com/i);
+});
+
+test("content expansion fallback keeps a no-money business topic on customer-building", async () => {
+  const seedText = [
+    "학벌도 돈도 없을 때",
+    "8가지만 죽어라 팔 겁니다",
+    "",
+    "돈 없을 때 제일 위험한 게 상품부터 만드는 거라고 함",
+    "재고 사고 상세페이지 만들고 브랜드부터 잡았는데",
+    "정작 살 사람이 없으면 그건 사업이 아니라 혼자 하는 숙제에 가까움",
+    "",
+    "처음에 팔아야 하는 건 제품이 아니라 문제를 가진 사람을 모으는 능력이라는 것",
+    "잠재 고객은 내 상품을 사고 싶은 사람이 아니라 같은 문제를 가진 사람임",
+    "고객을 모았다면 상품은 나중에 붙일 수 있음",
+  ].join("\n");
+
+  const response = await createBlogPackageResult(
+    {
+      seedText,
+      clientId: "business-reader",
+      date: "2026-06-17",
+    },
+    {
+      config: {
+        model: "gpt-5",
+        openaiApiKey: "",
+        contentAdminCode: "",
+      },
+    },
+  );
+
+  const body = JSON.parse(response.body);
+  const allCopy = [
+    body.package.googleArticle.copyText,
+    body.package.blogPost.copyText,
+    body.package.threadsPost.copyText,
+  ].join("\n\n");
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(body.mode, "local");
+  assert.match(body.package.blogPost.title, /상품|고객|문제|팔아야|창업/);
+  assert.match(allCopy, /잠재 고객|문제를 가진 사람|상품보다|고객과의 접점|재고|브랜드/);
+  assert.match(body.package.blogPost.copyText, /학벌|돈|상품|고객|문제/);
+  assert.ok(body.package.blogPost.copyText.length > 2500);
+  assert.doesNotMatch(allCopy, /프롬프트보다 루프|AI 활용의 기준|좋은 프롬프트|웹앱|테스트가 통과|배포 파일|코드에는 실행 오류/);
+  assert.doesNotMatch(allCopy, /단순한 요약으로 끝내기보다|발행 전에 어떤 사실을 다시 확인|입력한 주제|핵심 정리에서 먼저 봐야 할 부분/);
+
+  const naverParagraphs = body.package.blogPost.copyText.split(/\n{2,}/).filter(Boolean);
+  const threadLines = body.package.threadsPost.copyText.split(/\n/).filter((line) => /^\d+\.\s/.test(line));
+  assert.notEqual(naverParagraphs[0], naverParagraphs[1], "Naver copy should not repeat the title twice");
+  assert.ok(
+    naverParagraphs.every((paragraph) => paragraph.length <= 320),
+    `Naver paragraphs should stay readable: ${JSON.stringify(naverParagraphs.map((paragraph) => paragraph.length))}`,
+  );
+  assert.ok(
+    threadLines.every((line) => line.length <= 180),
+    `Threads lines should be short: ${JSON.stringify(threadLines.map((line) => line.length))}`,
+  );
+  assert.ok(
+    (allCopy.match(/학벌도 돈도 없을 때 8가지만 죽어라 팔 겁니다/g) || []).length <= 1,
+    "Original long source sentence should not be pasted repeatedly",
+  );
+});
+
+test("content expansion local generator keeps ten platform packages publish-ready and separated", async () => {
+  const topics = [
+    "학벌도 돈도 없을 때 처음 팔아야 하는 건 상품이 아니라 문제를 가진 사람을 모으는 능력이라는 글",
+    "스탠퍼드 연구에서 AI가 사용자에게 지나치게 동의할 때 생기는 관계 조언의 위험",
+    "유튜브 썸네일에서 노란색 빨간색 연두색을 어디에 써야 클릭률이 좋아지는지",
+    "피부 타입별로 건성 지성 복합성 민감성 루틴을 다르게 추천해야 하는 이유",
+    "네이버 블로그 자동화에서 원고가 짧고 체크리스트만 나오면 발행하기 어려운 문제",
+    "제목을 입력하면 더 강한 훅을 만들어주는 앱이 필요한 이유",
+    "시니어 사연 유튜브 채널에서 구독자들이 오래 보는 도입부와 제목 구조",
+    "AI 글쓰기 앱은 프롬프트보다 목표와 테스트 루프가 더 중요해지고 있다는 생각",
+    "구독자에게 무료로 배포할 웹앱은 기능보다 사용법이 단순해야 하는 이유",
+    "하나의 소재를 네이버 글 구글 검색 글 스레드 글로 나누어 발행하는 방법",
+  ];
+  const seenBlogTitles = new Set();
+
+  for (const [index, seedText] of topics.entries()) {
+    const response = await createBlogPackageResult(
+      {
+        seedText,
+        clientId: `local-validation-${index}`,
+        date: "2026-06-17",
+      },
+      {
+        config: {
+          model: "gpt-5",
+          openaiApiKey: "",
+          contentAdminCode: "",
+        },
+      },
+    );
+
+    const body = JSON.parse(response.body);
+    const contentPackage = body.package;
+    const naverCopy = contentPackage.blogPost.copyText;
+    const googleCopy = contentPackage.googleArticle.copyText;
+    const threadsCopy = contentPackage.threadsPost.copyText;
+    const sourceGuide = contentPackage.sourceCaptureGuide;
+    const naverParagraphs = naverCopy.split(/\n{2,}/).filter((paragraph) => paragraph.trim().length > 0);
+    const threadLines = contentPackage.threadsPost.posts || [];
+
+    assert.equal(response.statusCode, 200, `topic ${index + 1} should return 200`);
+    assert.ok(contentPackage.blogPost.body.length >= 2500, `Naver body too short for topic ${index + 1}`);
+    assert.ok(naverParagraphs.length >= 12, `Naver paragraphs too few for topic ${index + 1}`);
+    assert.ok(
+      naverParagraphs.slice(1).every((paragraph) => paragraph.length <= 360),
+      `Naver paragraphs should stay readable for topic ${index + 1}`,
+    );
+    assert.ok(contentPackage.googleArticle.body.length >= 700, `Google body too short for topic ${index + 1}`);
+    assert.ok(contentPackage.googleArticle.metaDescription.length >= 60, `Google meta too short for topic ${index + 1}`);
+    assert.doesNotMatch(googleCopy, /\nFAQ\n|Q\.\s|A\.\s/, `Google copy should be prose-only for topic ${index + 1}`);
+    assert.ok(threadsCopy.length >= 180, `Threads copy too short for topic ${index + 1}`);
+    assert.ok(threadLines.length >= 5, `Threads should include at least five lines for topic ${index + 1}`);
+    assert.ok(
+      threadLines.every((line) => line.length <= 220),
+      `Threads lines should stay short for topic ${index + 1}`,
+    );
+    assert.ok(sourceGuide.officialSources.length >= 2, `source guide official sources missing for topic ${index + 1}`);
+    assert.ok(sourceGuide.searchQueries.length >= 3, `source guide search queries missing for topic ${index + 1}`);
+    assert.ok(sourceGuide.captureTargets.length >= 2, `source guide capture targets missing for topic ${index + 1}`);
+    assert.ok(sourceGuide.verificationNotes.length >= 2, `source guide verification notes missing for topic ${index + 1}`);
+    assert.doesNotMatch(
+      naverCopy,
+      /sourceCaptureGuide|Official sources|Capture targets|공식 출처 후보|캡처 후보|이미지 프롬프트|이미지 삽입/,
+      `source guide should not leak into Naver copy for topic ${index + 1}`,
+    );
+    assert.doesNotMatch(
+      JSON.stringify(contentPackage),
+      /insufficient_quota|current quota|billing|platform\.openai\.com/i,
+      `raw API error should not leak for topic ${index + 1}`,
+    );
+    assert.ok(!seenBlogTitles.has(contentPackage.blogPost.title), `duplicate Naver title for topic ${index + 1}`);
+    seenBlogTitles.add(contentPackage.blogPost.title);
+  }
+});
+
+test("content expansion Google copy stays publish-ready prose and source guide stays topic-specific", async () => {
+  const seedText =
+    "이제 카카오톡 일반채팅에서 GPT 사용가능. 갑자기 톡으로 날라와서 바로 사용해봤는데 진짜 되네. 점점 AI는 우리 일상을 빠르게 파고드는 중이고 톡방에서 코딩도 가능하다 함.";
+
+  const response = await createBlogPackageResult(
+    {
+      seedText,
+      clientId: "kakao-gpt-reader",
+      date: "2026-06-17",
+    },
+    {
+      config: {
+        model: "gpt-5",
+        openaiApiKey: "",
+        contentAdminCode: "",
+      },
+    },
+  );
+
+  const body = JSON.parse(response.body);
+  const contentPackage = body.package;
+  const googleCopy = contentPackage.googleArticle.copyText;
+  const sourceCopy = contentPackage.sourceCaptureGuide.copyText;
+
+  assert.equal(response.statusCode, 200);
+  assert.match(googleCopy, /카카오톡|GPT|톡방|일반채팅/);
+  assert.doesNotMatch(googleCopy, /[.!?。](은|는|이|가)/);
+  assert.doesNotMatch(googleCopy, /\nFAQ\n|Q\.\s|A\.\s/);
+  assert.doesNotMatch(
+    googleCopy,
+    /핵심 내용, 중요한 이유|검색자가 빠르게 이해할 수 있도록 배경|핵심 정리: 핵심 내용과 주의할 점|확인해야 할 점을 쉽게 정리했습니다/,
+  );
+  assert.doesNotMatch(
+    sourceCopy,
+    /Google Search Central|Naver Search Advisor|developers\.google\.com\/search|searchadvisor\.naver\.com|people-first content|검색용 글/,
+  );
+  assert.match(sourceCopy, /카카오톡|GPT|Kakao|OpenAI|공식|검색|캡처/);
+  assert.doesNotMatch(contentPackage.blogPost.copyText, /공식 출처 후보|캡처 후보|sourceCaptureGuide/);
+});
+
+test("content expansion fallback stays on the actual topic and does not leak platform-writing templates", async () => {
+  const seedText =
+    "상위 1% 부자집의 기준은 AI 시대에 완전히 달라질 수 있음. 예전엔 좋은 입지, 넓은 평수, 한강뷰, 고급 인테리어, 브랜드 아파트가 부자집의 기준이었다면 앞으로는 집이 내 시간을 얼마나 줄여주고 생활을 얼마나 편하게 만들어주느냐가 더 중요해질 것 같음. 조명, 온도, 공기질이 자동으로 맞춰지고 보안과 프라이버시가 강화되고 수면이나 건강 상태까지 관리해주는 집. 이런 집은 단순히 사는 공간이 아니라 내 삶을 알아서 최적화해주는 공간에 가까움.";
+
+  const response = await createBlogPackageResult(
+    {
+      seedText,
+      clientId: "rich-home-reader",
+      date: "2026-06-18",
+    },
+    {
+      config: {
+        model: "gpt-5",
+        openaiApiKey: "",
+        contentAdminCode: "",
+      },
+    },
+  );
+
+  const body = JSON.parse(response.body);
+  const contentPackage = body.package;
+  const allCopy = [
+    contentPackage.blogPost.copyText,
+    contentPackage.googleArticle.copyText,
+    contentPackage.threadsPost.copyText,
+  ].join("\n\n");
+  const forbiddenTemplate =
+    /네이버 블로그|구글 검색용 글|스레드라면|콘텐츠를 만드는 사람|글을 쓸 때|같은 소재라도|사람의 선택과 관계|듣기 좋은 말이 항상 좋은 조언|AI 초안은 출발점|최종 판단은 사람이 해야/;
+
+  assert.equal(response.statusCode, 200);
+  assert.match(allCopy, /부자집|AI 시대|집|시간|생활|조명|온도|공기질|보안|프라이버시|수면|건강/);
+  assert.doesNotMatch(allCopy, forbiddenTemplate);
+  assert.doesNotMatch(contentPackage.threadsPost.copyText, /^\d+\.\s/m);
+  assert.doesNotMatch(contentPackage.googleArticle.copyText, /^\d+\.\s/m);
+  assert.ok(contentPackage.blogPost.copyText.length > 2500);
+  assert.ok(contentPackage.googleArticle.copyText.length > 700);
+  assert.ok(contentPackage.threadsPost.copyText.length > 180);
+});
+
+test("content expansion fallback passes ten varied topic smoke checks without template leakage", async () => {
+  const topics = [
+    "상위 1% 부자집의 기준은 AI 시대에 완전히 달라질 수 있음. 집이 조명, 온도, 공기질, 보안, 수면까지 관리해주는 공간이 될 수 있다.",
+    "동네 카페가 살아남으려면 메뉴보다 사람들이 오래 머물 이유를 만들어야 한다.",
+    "운동을 계속 못 하는 사람은 의지가 약한 게 아니라 시작 조건이 너무 무거운 경우가 많다.",
+    "AI 시대에 좋은 사무실은 넓은 공간보다 회의와 반복 업무를 줄여주는 공간일 수 있다.",
+    "부모님 스마트폰 사용을 도와드릴 때는 기능 설명보다 자주 쓰는 상황부터 잡아야 한다.",
+    "초보 창업자는 제품보다 같은 문제를 가진 사람을 먼저 모아야 한다.",
+    "미래 자동차의 기준은 마력보다 운전자가 신경 쓸 일을 얼마나 줄여주는지가 될 수 있다.",
+    "여행 숙소를 고를 때 예쁜 사진보다 실제로 쉬기 편한 동선과 소음이 더 중요하다.",
+    "유튜브 썸네일은 예쁜 디자인보다 한눈에 이해되는 숫자와 대비가 중요하다.",
+    "AI 도구를 잘 쓰는 사람은 질문을 잘하는 사람보다 결과를 검증하고 다시 고치는 사람이다.",
+  ];
+  const forbiddenTemplate =
+    /네이버 블로그|구글 검색용 글|스레드라면|콘텐츠를 만드는 사람|글을 쓸 때|같은 소재라도|사람의 선택과 관계|듣기 좋은 말이 항상 좋은 조언|AI 초안은 출발점|최종 판단은 사람이 해야/;
+
+  for (const [index, seedText] of topics.entries()) {
+    const response = await createBlogPackageResult(
+      {
+        seedText,
+        clientId: `varied-topic-${index}`,
+        date: "2026-06-18",
+      },
+      {
+        config: {
+          model: "gpt-5",
+          openaiApiKey: "",
+          contentAdminCode: "",
+        },
+      },
+    );
+    const body = JSON.parse(response.body);
+    const contentPackage = body.package;
+    const allCopy = [
+      contentPackage.blogPost.copyText,
+      contentPackage.googleArticle.copyText,
+      contentPackage.threadsPost.copyText,
+    ].join("\n\n");
+
+    assert.equal(response.statusCode, 200, `topic ${index + 1} should return 200`);
+    assert.doesNotMatch(allCopy, forbiddenTemplate, `topic ${index + 1} should not leak writing templates`);
+    assert.doesNotMatch(contentPackage.threadsPost.copyText, /^\d+\.\s/m, `topic ${index + 1} threads should not be numbered`);
+    assert.doesNotMatch(contentPackage.googleArticle.copyText, /^\d+\.\s/m, `topic ${index + 1} Google copy should not be numbered`);
+    if (/사무실/.test(seedText)) {
+      assert.match(allCopy, /사무실|회의|업무/, `topic ${index + 1} should stay on office topic`);
+      assert.doesNotMatch(allCopy, /프롬프트보다 루프|챗GPT를 잘 쓰는 사람/, `topic ${index + 1} should not be classified as prompt-loop`);
+    }
+    assert.ok(contentPackage.blogPost.copyText.length > 2500, `topic ${index + 1} Naver copy too short`);
+    assert.ok(contentPackage.googleArticle.copyText.length > 700, `topic ${index + 1} Google copy too short`);
+    assert.ok(contentPackage.threadsPost.copyText.length > 180, `topic ${index + 1} Threads copy too short`);
+  }
+});
+
+test("content expansion fallback does not reuse smart-home language for unrelated topics", async () => {
+  const cases = [
+    {
+      seedText: "동네 카페가 살아남으려면 메뉴보다 사람들이 오래 머물 이유를 만들어야 한다.",
+      expected: /카페|메뉴|사람|머물|단골|공간/,
+    },
+    {
+      seedText: "운동을 계속 못 하는 사람은 의지가 약한 게 아니라 시작 조건이 너무 무거운 경우가 많다.",
+      expected: /운동|의지|시작|조건|습관|몸/,
+    },
+    {
+      seedText: "여행 숙소를 고를 때는 예쁜 사진보다 실제로 쉬기 편한 동선과 소음이 더 중요하다.",
+      expected: /여행|숙소|사진|쉬기|동선|소음/,
+    },
+  ];
+  const unrelatedSmartHomeTerms = /부자집|한강뷰|고급 인테리어|조명|공기질|프라이버시|수면|부의 기준|좋은 집|미래의 집/;
+
+  for (const [index, item] of cases.entries()) {
+    const response = await createBlogPackageResult(
+      {
+        seedText: item.seedText,
+        clientId: `unrelated-topic-${index}`,
+        date: "2026-06-18",
+      },
+      {
+        config: {
+          model: "gpt-5",
+          openaiApiKey: "",
+          contentAdminCode: "",
+        },
+      },
+    );
+    const body = JSON.parse(response.body);
+    const contentPackage = body.package;
+    const allCopy = [
+      contentPackage.blogPost.copyText,
+      contentPackage.googleArticle.copyText,
+      contentPackage.threadsPost.copyText,
+    ].join("\n\n");
+
+    assert.equal(response.statusCode, 200, `case ${index + 1} should return 200`);
+    assert.match(allCopy, item.expected, `case ${index + 1} should keep its own topic words`);
+    assert.doesNotMatch(allCopy, unrelatedSmartHomeTerms, `case ${index + 1} should not reuse smart-home copy`);
+    assert.doesNotMatch(contentPackage.threadsPost.copyText, /^\d+\.\s/m, `case ${index + 1} threads should not be numbered`);
+    assert.doesNotMatch(contentPackage.googleArticle.copyText, /^\d+\.\s/m, `case ${index + 1} Google copy should not be numbered`);
+  }
+});
+
+test("content expansion fallback avoids duplicate headlines and broken Korean particles", async () => {
+  const seedText =
+    "동네 카페가 살아남으려면 메뉴보다 사람들이 오래 머물 이유를 만들어야 한다. 메뉴보다 단골이 머물 공간, 좌석, 음악, 대화하기 편한 분위기가 중요하다.";
+
+  const response = await createBlogPackageResult(
+    {
+      seedText,
+      clientId: "readability-cafe-reader",
+      date: "2026-06-18",
+    },
+    {
+      config: {
+        model: "gpt-5",
+        openaiApiKey: "",
+        contentAdminCode: "",
+      },
+    },
+  );
+
+  const body = JSON.parse(response.body);
+  const contentPackage = body.package;
+  const naverLines = contentPackage.blogPost.copyText.split(/\n+/).map((line) => line.trim()).filter(Boolean);
+  const googleLines = contentPackage.googleArticle.copyText.split(/\n+/).map((line) => line.trim()).filter(Boolean);
+  const threadLines = contentPackage.threadsPost.copyText.split(/\n+/).map((line) => line.trim()).filter(Boolean);
+  const allCopy = [
+    contentPackage.blogPost.copyText,
+    contentPackage.googleArticle.copyText,
+    contentPackage.threadsPost.copyText,
+  ].join("\n\n");
+
+  assert.equal(response.statusCode, 200);
+  assert.doesNotMatch(allCopy, /\n\s*\.\s*\n/, "copy should not include standalone punctuation paragraphs");
+  assert.doesNotMatch(allCopy, /이유이|카페을|사람라면|앱을은|공간을은/, "copy should not include obvious broken Korean particles");
+  assert.notEqual(naverLines[0], naverLines[1], "Naver title should not be repeated as the first body line");
+  assert.notEqual(googleLines[0], googleLines[1], "Google title should not be repeated immediately");
+  assert.ok(
+    !googleLines[1]?.startsWith(`${googleLines[0]}에서`),
+    "Google first body line should not repeat the title with a particle",
+  );
+  assert.notEqual(threadLines[0], threadLines[1], "Threads hook should not be repeated immediately");
+});
+
+test("content expansion fallback keeps criterion phrasing natural for consonant-ending Korean topics", async () => {
+  const seedText = "여행 숙소를 고를 때는 예쁜 사진보다 실제로 쉬기 편한 동선과 소음이 더 중요하다.";
+  const response = await createBlogPackageResult(
+    {
+      seedText,
+      clientId: "readability-travel-reader",
+      date: "2026-06-18",
+    },
+    {
+      config: {
+        model: "gpt-5",
+        openaiApiKey: "",
+        contentAdminCode: "",
+      },
+    },
+  );
+  const body = JSON.parse(response.body);
+  const allCopy = [
+    body.package.blogPost.copyText,
+    body.package.googleArticle.copyText,
+    body.package.threadsPost.copyText,
+  ].join("\n\n");
+
+  assert.equal(response.statusCode, 200);
+  assert.doesNotMatch(allCopy, /소음라는|동선과 소음라는|숙소을|여행 숙소을/);
+  assert.match(allCopy, /여행|숙소|동선|소음/);
+});
+
+test("content expansion fallback keeps Kakao GPT topics focused and readable", async () => {
+  const seedText =
+    "이제 카카오톡 일반채팅에서 GPT 사용 가능\n갑자기 톡으로 날아와서 바로 사용해봤는데 진짜 되네\n톡방에서 AI를 바로 쓰는 흐름이 앞으로 일상 사용 방식을 바꿀 것 같다는 내용";
+  const response = await createBlogPackageResult(
+    {
+      seedText,
+      clientId: "readability-kakao-reader",
+      date: "2026-06-18",
+    },
+    {
+      config: {
+        model: "gpt-5",
+        openaiApiKey: "",
+        contentAdminCode: "",
+      },
+    },
+  );
+  const body = JSON.parse(response.body);
+  const allCopy = [
+    body.package.blogPost.copyText,
+    body.package.googleArticle.copyText,
+    body.package.threadsPost.copyText,
+  ].join("\n\n");
+  const googleLines = body.package.googleArticle.copyText.split(/\n+/).map((line) => line.trim()).filter(Boolean);
+
+  assert.equal(response.statusCode, 200);
+  assert.equal(body.package.blogPost.title, "카카오톡에서 GPT를 바로 쓰게 되면 달라지는 것");
+  assert.match(allCopy, /카카오톡|GPT|톡방/);
+  assert.doesNotMatch(allCopy, /요즘 이제|일반채팅에서 GPT 사용 가능 갑자기 톡으로 날아와서 바로 사용해봤는데 진짜 되네 톡방에서\.\.\./);
+  assert.ok(!googleLines[1]?.startsWith(`${googleLines[0]}에서`), "Google copy should not repeat the title in the first body line");
+  assert.ok(body.package.threadsPost.copyText.length < 900, "Threads copy should stay compact");
+});
+
+test("selected blog package quota errors return a local package without usage loss", async () => {
+  const usageStore = new Map();
+  const response = await createBlogPackageResult(
+    {
+      topicIdea: {
+        title: "AI 글쓰기 루프를 블로그에 적용하는 방법",
+        hook: "프롬프트보다 루프가 중요한 이유",
+        whyHot: "콘텐츠 제작자가 바로 체감할 수 있는 주제다.",
+        blogAngle: "초보자도 따라 할 수 있는 원고 제작 흐름으로 정리한다.",
+        sourceHint: "OpenAI docs and creator workflow examples",
+        caution: "자동화를 만능처럼 단정하지 않는다.",
+      },
+      categoryId: "ai-news",
+      clientId: "quota-topic-reader",
+      date: "2026-06-16",
+    },
+    {
+      usageStore,
+      config: {
+        model: "gpt-5",
+        openaiApiKey: "openai-test-key",
+        contentAdminCode: "",
+        serverDailyAiLimit: 20,
+        userDailyAiLimit: 3,
+      },
+      fetchImpl: async () =>
+        new Response(
+          JSON.stringify({
+            error: {
+              code: "insufficient_quota",
+              message: "You exceeded your current quota, please check your plan and billing details.",
+            },
+          }),
+          { status: 429, headers: { "Content-Type": "application/json" } },
+        ),
+    },
+  );
+
+  const body = JSON.parse(response.body);
+  assert.equal(response.statusCode, 200);
+  assert.equal(body.mode, "fallback");
+  assert.ok(body.package?.copyText.length > 2500);
+  assert.equal(body.usage.userRemaining, 3);
+  assert.equal(body.usage.globalRemaining, 20);
+  assert.equal(Number(usageStore.get("2026-06-16:user:quota-topic-reader") || 0), 0);
+  assert.equal(Number(usageStore.get("2026-06-16:global") || 0), 0);
+  assert.doesNotMatch(body.fallbackReason, /insufficient_quota|You exceeded|current quota|billing|platform\.openai\.com/i);
 });
 
 test("topic ideas API returns ten AI topics and enforces a three-call user limit without an admin code", async () => {
