@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { test } from "node:test";
 
 const projectRoot = path.resolve(import.meta.dirname, "..", "..");
+const appApiSource = fs.readFileSync(path.join(projectRoot, "lib/app-api.js"), "utf8");
 const require = createRequire(import.meta.url);
 const {
   BLOG_TOPIC_CATEGORIES,
@@ -160,7 +162,158 @@ test("content expansion API turns one topic memo into Naver, Google, and Threads
   assert.doesNotMatch(JSON.stringify(body), /openai-test-key/);
 });
 
-test("content expansion live response replaces off-topic channel drafts with topic-locked fallback copy", async () => {
+test("content expansion API can generate only the selected Threads channel", async () => {
+  const usageStore = new Map();
+  let fetchCalled = 0;
+  const seedText = "카카오톡 일반채팅에서 GPT를 바로 쓰게 되면 일상 AI 사용 방식이 달라질 수 있다는 글";
+
+  const response = await createBlogPackageResult(
+    {
+      seedText,
+      targetChannel: "threads",
+      clientId: "single-threads-reader",
+      date: "2026-06-19",
+    },
+    {
+      usageStore,
+      config: {
+        model: "gpt-5",
+        openaiApiKey: "openai-test-key",
+        contentAdminCode: "",
+        serverDailyAiLimit: 30,
+        userDailyAiLimit: 3,
+      },
+      fetchImpl: async (_url, request) => {
+        fetchCalled += 1;
+        const requestBody = JSON.parse(request.body);
+        assert.match(requestBody.input, /Threads only|스레드만/);
+        assert.doesNotMatch(requestBody.input, /Output 1: Naver|Output 2: Google|3500~6500/);
+        assert.ok(requestBody.max_output_tokens <= 1800, "single Threads generation should request fewer tokens");
+
+        return new Response(
+          JSON.stringify({
+            output_text: JSON.stringify({
+              package: {
+                contentType: "multichannel-content",
+                sourceText: seedText,
+                targetChannel: "threads",
+                generatedChannels: ["threads"],
+                threadsPost: {
+                  hook: "카카오톡 안으로 GPT가 들어오면 AI 사용법이 달라집니다.",
+                  posts: [
+                    "이제 AI를 쓰려고 앱을 따로 여는 흐름이 줄어들 수 있습니다.",
+                    "사람들이 가장 자주 여는 톡방 안에서 바로 질문하고 정리할 수 있기 때문입니다.",
+                    "답장 다듬기, 요약, 아이디어 정리처럼 작은 작업부터 바뀔 가능성이 큽니다.",
+                    "다만 민감한 대화나 개인정보를 그대로 넣는 건 조심해야 합니다.",
+                    "편리함보다 중요한 건 어디까지 AI에게 맡길지 정하는 기준입니다.",
+                  ],
+                  cta: "여러분은 카카오톡 안 GPT를 어디에 제일 먼저 써볼 것 같나요?",
+                },
+              },
+            }),
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      },
+    },
+  );
+
+  const body = JSON.parse(response.body);
+  assert.equal(response.statusCode, 200);
+  assert.equal(body.mode, "live");
+  assert.equal(fetchCalled, 1);
+  assert.deepEqual(body.package.generatedChannels, ["threads"]);
+  assert.match(body.package.threadsPost.copyText, /카카오톡|GPT|톡방/);
+  assert.equal(body.package.blogPost, undefined);
+  assert.equal(body.package.googleArticle, undefined);
+  assert.doesNotMatch(body.package.copyText, /Naver|Google/);
+  assert.match(body.package.copyText, /Threads/);
+  assert.equal(body.usage.userRemaining, 2);
+});
+
+test("content expansion live generation stays below Netlify inactivity timeout", () => {
+  assert.match(appApiSource, /const OPENAI_BLOG_TIMEOUT_MS = 18000/);
+  assert.match(appApiSource, /if \(targetChannel === "blog"\) return 3200/);
+  assert.match(appApiSource, /Body should be 2200~3800 Korean characters/);
+});
+
+test("content expansion API supports segmented Naver blog generation without requiring one long response", async () => {
+  const usageStore = new Map();
+  let fetchCalled = 0;
+  const seedText = "돈도 학벌도 없을 때 먼저 팔아야 하는 것은 제품이 아니라 같은 문제를 가진 사람을 모으는 능력이라는 글";
+  const bodies = [
+    "처음 사업을 시작할 때 가장 위험한 착각은 바로 상품부터 만들면 된다는 생각입니다. 돈도 없고 학벌도 없고 기술도 없다면 더더욱 제품보다 먼저 봐야 할 것이 있습니다. 바로 같은 문제를 가진 사람입니다. 사람들이 어떤 문제 앞에서 멈춰 있는지 알면, 아직 제품이 없어도 콘텐츠와 관계를 만들 수 있습니다.",
+    "잠재 고객은 내 상품을 지금 당장 살 사람이 아니라 같은 불편을 반복해서 느끼는 사람입니다. 돈을 못 모으는 사람, 부업이 막힌 사람, 쇼츠를 시작하고 싶은 사람, 창업이 어려운 사람은 서로 다른 상품보다 먼저 같은 문제로 묶입니다. 이 묶음을 만들 수 있으면 상품은 나중에 붙일 수 있습니다.",
+    "내가 직접 상품을 만들 능력이 부족해도 방법이 없는 것은 아닙니다. 사람을 모았다면 전문가와 협업할 수 있습니다. 이혼 고민을 가진 사람을 모았다면 변호사와 연결할 수 있고, 쇼츠를 배우고 싶은 사람을 모았다면 쇼츠를 잘하는 사람과 함께 상품을 만들 수 있습니다.",
+    "여기서 조심할 점은 사람을 모으는 일을 단순히 팔기 위한 수단으로만 보면 오래가기 어렵다는 점입니다. 같은 문제를 가진 사람에게 실제로 도움이 되는 정보와 사례를 꾸준히 주어야 신뢰가 쌓입니다. 신뢰가 없는 상태에서 상품만 붙이면 결국 광고처럼 보이고, 사람들은 금방 떠납니다.",
+    "정리하면 초보가 처음 팔아야 하는 것은 완성된 제품이 아니라 문제를 발견하고 사람을 모으는 능력입니다. 이 능력이 생기면 상품 하나에 묶이지 않고 카테고리를 바꿔가며 제안할 수 있습니다. 결국 신뢰와 접점이 쌓이면 돈이 없고 학벌이 없어도 처음 판을 만들 수 있습니다.",
+  ].map((text) => `${text}\n\n${text}`);
+
+  for (let index = 1; index <= 5; index += 1) {
+    const response = await createBlogPackageResult(
+      {
+        seedText,
+        targetChannel: "blog",
+        blogSegment: {
+          index,
+          total: 5,
+          focus: `section ${index}`,
+        },
+        clientId: "segmented-blog-reader",
+        date: "2026-06-19",
+      },
+      {
+        usageStore,
+        config: {
+          model: "gpt-5",
+          openaiApiKey: "openai-test-key",
+          contentAdminCode: "",
+          serverDailyAiLimit: 20,
+          userDailyAiLimit: 3,
+        },
+        fetchImpl: async (_url, request) => {
+          fetchCalled += 1;
+          const requestBody = JSON.parse(request.body);
+          assert.match(requestBody.input, /blog segment|네이버 블로그 조각/);
+          assert.ok(requestBody.max_output_tokens <= 1200, "each segment should request a small output");
+
+          return new Response(
+            JSON.stringify({
+              output_text: JSON.stringify({
+                package: {
+                  contentType: "multichannel-content",
+                  targetChannel: "blog",
+                  generatedChannels: ["blog"],
+                  blogSegment: {
+                    index,
+                    total: 5,
+                    title: "돈도 학벌도 없을 때 먼저 팔아야 하는 것은 제품이 아닙니다",
+                    sectionTitle: `본문 ${index}`,
+                    body: bodies[index - 1],
+                  },
+                },
+              }),
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        },
+      },
+    );
+
+    const body = JSON.parse(response.body);
+    assert.equal(response.statusCode, 200);
+    assert.equal(body.mode, "live");
+    assert.equal(body.package.blogSegment.index, index);
+    assert.equal(body.package.generatedChannels[0], "blog");
+    assert.ok(body.package.blogPost.body.length < 1200, "a segment should not be forced to look like a full post");
+  }
+
+  assert.equal(fetchCalled, 5);
+  assert.equal(Number(usageStore.get("2026-06-19:user:segmented-blog-reader") || 0), 1);
+  assert.equal(Number(usageStore.get("2026-06-19:global") || 0), 1);
+});
+
+test("content expansion live response rejects off-topic channel drafts instead of showing fallback copy", async () => {
   const seedText = "동네 카페가 살아남으려면 메뉴보다 사람들이 오래 머물 이유를 만들어야 한다.";
   const wrongBlogBody = Array.from({ length: 26 }, () =>
     "프롬프트보다 루프가 중요해지는 이유는 AI에게 일을 맡길 때 목표와 검증 과정을 반복해야 하기 때문입니다.",
@@ -226,16 +379,10 @@ test("content expansion live response replaces off-topic channel drafts with top
   );
 
   const body = JSON.parse(response.body);
-  const allCopy = [
-    body.package.blogPost.copyText,
-    body.package.googleArticle.copyText,
-    body.package.threadsPost.copyText,
-  ].join("\n\n");
-
-  assert.equal(response.statusCode, 200);
-  assert.equal(body.mode, "live");
-  assert.match(allCopy, /카페|메뉴|머물|단골|공간/);
-  assert.doesNotMatch(allCopy, /프롬프트보다 루프|챗GPT를 잘 쓰는 사람|좋은 집|조명|공기질|수면 환경/);
+  assert.equal(response.statusCode, 502);
+  assert.equal(body.mode, "error");
+  assert.equal(body.package, undefined);
+  assert.match(body.message, /품질 기준|입력 주제와 다름|대체 원고를 보여주지 않고 중단/);
 });
 
 test("content expansion fallback still returns three copy-ready outputs when OpenAI is not configured", async () => {
@@ -297,6 +444,30 @@ test("content expansion fallback still returns three copy-ready outputs when Ope
   assert.match(body.package.copyText, /Naver/);
 });
 
+test("content expansion API without OpenAI key fails loudly instead of returning fake publish-ready copy", async () => {
+  const response = await createBlogPackageResult(
+    {
+      seedText: "카카오톡 일반채팅에서 GPT를 바로 쓰게 되면 일상 AI 사용 방식이 달라질 수 있다는 글",
+      clientId: "no-key-real-app-reader",
+      date: "2026-06-19",
+    },
+    {
+      config: {
+        model: "gpt-5",
+        openaiApiKey: "",
+        contentAdminCode: "",
+        allowLocalContentFallback: false,
+      },
+    },
+  );
+
+  const body = JSON.parse(response.body);
+  assert.equal(response.statusCode, 503);
+  assert.equal(body.mode, "error");
+  assert.equal(body.package, undefined);
+  assert.match(body.message, /OpenAI API 키|로컬 원고|중단/);
+});
+
 test("content expansion fallback does not leak another topic into a prompt-loop article", async () => {
   const seedText = [
     "프롬프트의 시대는 가고 루프의 시대가 시작되었다.",
@@ -337,7 +508,7 @@ test("content expansion fallback does not leak another topic into a prompt-loop 
   assert.doesNotMatch(allCopy, /스탠퍼드|Science|이별 문자|관계 고민|AI 조언의 아첨|사과할 의지|관계 회복|해로운 행동/);
 });
 
-test("content expansion quota errors fall back without raw error text or usage loss", async () => {
+test("content expansion quota errors stop without fake copy or usage loss", async () => {
   const usageStore = new Map();
   const response = await createBlogPackageResult(
     {
@@ -368,15 +539,15 @@ test("content expansion quota errors fall back without raw error text or usage l
   );
 
   const body = JSON.parse(response.body);
-  assert.equal(response.statusCode, 200);
-  assert.equal(body.mode, "fallback");
-  assert.ok(body.package?.blogPost?.copyText.length > 2500);
+  assert.equal(response.statusCode, 502);
+  assert.equal(body.mode, "error");
+  assert.equal(body.package, undefined);
   assert.equal(body.usage.userRemaining, 3);
   assert.equal(body.usage.globalRemaining, 20);
   assert.equal(Number(usageStore.get("2026-06-16:user:quota-reader") || 0), 0);
   assert.equal(Number(usageStore.get("2026-06-16:global") || 0), 0);
-  assert.match(body.fallbackReason, /AI 크레딧|로컬 원고|기본 원고|생성/);
-  assert.doesNotMatch(body.fallbackReason, /insufficient_quota|You exceeded|current quota|billing|platform\.openai\.com/i);
+  assert.match(body.message, /AI 크레딧|중단|대체하지 않았고/);
+  assert.doesNotMatch(body.message, /insufficient_quota|You exceeded|current quota|billing|platform\.openai\.com/i);
 });
 
 test("content expansion fallback keeps a no-money business topic on customer-building", async () => {

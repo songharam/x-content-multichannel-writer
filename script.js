@@ -92,6 +92,7 @@ const fetchNewsButton = $("#fetchNewsButton");
 const newsCards = $("#newsCards");
 const selectedNewsPanel = $("#selectedNewsPanel");
 const seedTopicInput = $("#seedTopicInput");
+const targetChannelSelect = $("#targetChannelSelect");
 const generateBlogPackageButton = $("#generateBlogPackageButton");
 const blogPackageResult = $("#blogPackageResult");
 const copyTitleButton = $("#copyTitleButton");
@@ -145,11 +146,23 @@ const STORAGE = {
 };
 
 const AI_DAILY_LIMIT = 3;
+const BLOG_SEGMENT_STEPS = [
+  "도입과 문제 제기",
+  "핵심 설명과 판단 기준",
+  "실제 적용 장면과 예시",
+  "반대 상황과 주의할 점",
+  "독자 행동과 마무리",
+];
 let simpleNewsItems = [];
 let selectedNewsItem = null;
 let simpleBlogPackage = null;
 let simpleWorkflowBusy = false;
 let usedTopicKeys = new Set();
+let apiHealthState = {
+  checked: false,
+  ready: false,
+  message: "API 상태를 확인하고 있습니다.",
+};
 let simpleUsageState = {
   userDailyAiLimit: 3,
   serverDailyAiLimit: 20,
@@ -423,6 +436,11 @@ function init() {
 
 function detectMode() {
   if (location.protocol === "http:" || location.protocol === "https:") {
+    setApiHealthState({
+      checked: false,
+      ready: false,
+      message: "API 상태를 확인하고 있습니다.",
+    });
     modeBadge.textContent = "AI 연결 확인 중";
     renderApiConnectionPanel({
       state: "checking",
@@ -441,6 +459,11 @@ function detectMode() {
             title: "OpenAI 연결됨",
             detail: `모델 ${data.model || "unknown"} · 내 브라우저 일일 제한 ${data.userDailyAiLimit || 3}회 · 서버 일일 제한 ${data.serverDailyAiLimit || "-"}회`,
           });
+          setApiHealthState({
+            checked: true,
+            ready: true,
+            message: "OpenAI API가 연결되어 있습니다.",
+          });
           return;
         }
 
@@ -452,15 +475,25 @@ function detectMode() {
             title: "OpenAI 연결됨",
             detail: `모델 ${data.model || "unknown"} · 내 브라우저 일일 제한 ${data.userDailyAiLimit || 3}회`,
           });
+          setApiHealthState({
+            checked: true,
+            ready: true,
+            message: "OpenAI API가 연결되어 있습니다.",
+          });
           return;
         }
 
         modeBadge.textContent = "로컬 초안 모드";
-        notice.innerHTML = "<code>OPENAI_API_KEY</code>가 없어서 AI 생성은 샘플/로컬 초안으로 대체됩니다.";
+        notice.innerHTML = "<code>OPENAI_API_KEY</code>가 없어서 AI 원고 생성은 중단됩니다. 가짜 원고는 보여주지 않습니다.";
         renderApiConnectionPanel({
           state: "warn",
           title: "OpenAI 키 없음",
-          detail: "오늘 주제와 블로그 글은 샘플 또는 로컬 초안으로 동작합니다. 배포 후 Netlify 환경변수에 OPENAI_API_KEY를 넣어야 합니다.",
+          detail: "이 서버에 OPENAI_API_KEY가 연결되지 않았습니다. Netlify 환경변수에 OPENAI_API_KEY를 넣고 다시 배포해야 생성됩니다.",
+        });
+        setApiHealthState({
+          checked: true,
+          ready: false,
+          message: "이 서버에 OPENAI_API_KEY가 없습니다.",
         });
       })
       .catch(() => {
@@ -469,6 +502,11 @@ function detectMode() {
           state: "warn",
           title: "API 상태 확인 실패",
           detail: "로컬 파일로 열었거나 서버가 꺼져 있을 수 있습니다. node server.js 또는 Netlify 주소에서 실행하세요.",
+        });
+        setApiHealthState({
+          checked: true,
+          ready: false,
+          message: "API 상태 확인에 실패했습니다.",
         });
       });
     return;
@@ -479,6 +517,11 @@ function detectMode() {
     state: "warn",
     title: "서버 연결 없음",
     detail: "로컬 파일로 직접 열면 API를 사용할 수 없습니다. node server.js 또는 Netlify 배포 주소에서 실행하세요.",
+  });
+  setApiHealthState({
+    checked: true,
+    ready: false,
+    message: "서버 연결이 없습니다.",
   });
 }
 
@@ -491,6 +534,70 @@ function renderApiConnectionPanel({ state = "warn", title = "API 상태", detail
     <strong>${escapeHtml(title)}</strong>
     <p>${escapeHtml(detail)}</p>
   `;
+}
+
+function setApiHealthState(next = {}) {
+  apiHealthState = {
+    ...apiHealthState,
+    ...next,
+  };
+  updateSimpleWorkflowButtons();
+}
+
+async function ensureOpenAiReadyForGeneration() {
+  if (!canUseBrowserApi()) {
+    setNewsStatus("로컬 파일로 열면 AI 생성 API를 호출할 수 없습니다. node server.js 또는 Netlify 주소에서 실행하세요.", "warn");
+    return false;
+  }
+
+  if (apiHealthState.ready) return true;
+
+  try {
+    const response = await fetch("/api/health", { cache: "no-store" });
+    const text = await response.text();
+    const data = text ? JSON.parse(text) : {};
+    updateUsageFromResponse(data);
+
+    if (!response.ok) {
+      throw new Error(data.message || text || `${response.status} ${response.statusText}`);
+    }
+
+    setApiHealthState({
+      checked: true,
+      ready: Boolean(data.ready),
+      message: data.ready ? "OpenAI API가 연결되어 있습니다." : "이 서버에 OPENAI_API_KEY가 없습니다.",
+    });
+
+    if (data.ready) {
+      renderApiConnectionPanel({
+        state: "ok",
+        title: "OpenAI 연결됨",
+        detail: `모델 ${data.model || "unknown"} · 내 브라우저 일일 제한 ${data.userDailyAiLimit || 3}회`,
+      });
+      return true;
+    }
+
+    renderApiConnectionPanel({
+      state: "warn",
+      title: "OpenAI 키 없음",
+      detail: "이 서버에 OPENAI_API_KEY가 연결되지 않았습니다. Netlify 환경변수에 OPENAI_API_KEY를 넣고 다시 배포해야 생성됩니다.",
+    });
+    setNewsStatus("OpenAI API 키가 이 서버에 연결되지 않아 원고를 만들 수 없습니다. Netlify 환경변수 OPENAI_API_KEY 적용 후 다시 배포하세요.", "warn");
+    return false;
+  } catch (error) {
+    setApiHealthState({
+      checked: true,
+      ready: false,
+      message: error.message || "API 상태 확인에 실패했습니다.",
+    });
+    renderApiConnectionPanel({
+      state: "warn",
+      title: "API 상태 확인 실패",
+      detail: error.message || "서버 API 상태를 확인하지 못했습니다.",
+    });
+    setNewsStatus(error.message || "API 상태를 확인하지 못해서 생성을 중단했습니다.", "warn");
+    return false;
+  }
 }
 
 function getAudienceMode() {
@@ -523,8 +630,97 @@ function getSeedText() {
   return String(seedTopicInput?.value || "").trim();
 }
 
+function getTargetChannel() {
+  const value = String(targetChannelSelect?.value || "blog").trim();
+  if (["blog", "google", "threads"].includes(value)) return value;
+  return "blog";
+}
+
+function targetChannelLabel(channel = getTargetChannel()) {
+  if (channel === "google") return "구글 검색용 글";
+  if (channel === "threads") return "스레드 글";
+  return "네이버 블로그 원고";
+}
+
 function isContentExpansionPackage(blogPackage = null) {
   return blogPackage?.contentType === "multichannel-content";
+}
+
+function contentExpansionGeneratedChannels(packageData = {}) {
+  if (Array.isArray(packageData.generatedChannels) && packageData.generatedChannels.length) {
+    return packageData.generatedChannels.filter((channel) => ["blog", "google", "threads"].includes(channel));
+  }
+  return [
+    packageData.blogPost?.copyText ? "blog" : "",
+    packageData.googleArticle?.copyText ? "google" : "",
+    packageData.threadsPost?.copyText ? "threads" : "",
+  ].filter(Boolean);
+}
+
+function formatContentExpansionCopyTextClient(packageData = {}) {
+  const blocks = [];
+  if (packageData.blogPost?.copyText) blocks.push("Naver", packageData.blogPost.copyText);
+  if (packageData.googleArticle?.copyText) blocks.push("Google", packageData.googleArticle.copyText);
+  if (packageData.threadsPost?.copyText) blocks.push("Threads", packageData.threadsPost.copyText);
+  if (packageData.sourceCaptureGuide?.copyText) blocks.push("Sources and Capture Guide", packageData.sourceCaptureGuide.copyText);
+  return blocks.join("\n\n").replace(/\n{4,}/g, "\n\n\n").trim();
+}
+
+function formatBlogPostCopyTextClient(blogPost = {}) {
+  return [blogPost.title, blogPost.body].filter(Boolean).join("\n\n").replace(/\n{4,}/g, "\n\n\n").trim();
+}
+
+function mergeContentExpansionPackage(previous, next, seedText) {
+  if (!next) return null;
+
+  if (!isContentExpansionPackage(previous) || previous.sourceText !== seedText) {
+    const fresh = { ...next, sourceText: seedText };
+    fresh.generatedChannels = contentExpansionGeneratedChannels(fresh);
+    fresh.copyText = formatContentExpansionCopyTextClient(fresh);
+    return fresh;
+  }
+
+  const generatedChannels = contentExpansionGeneratedChannels(next);
+  const merged = {
+    ...previous,
+    sourceText: seedText,
+    targetChannel: next.targetChannel || generatedChannels[0] || previous.targetChannel,
+    generatedChannels: [...new Set([...contentExpansionGeneratedChannels(previous), ...generatedChannels])],
+    safetyNotes: next.safetyNotes?.length ? next.safetyNotes : previous.safetyNotes,
+  };
+  if (next.blogPost) merged.blogPost = next.blogPost;
+  if (next.googleArticle) merged.googleArticle = next.googleArticle;
+  if (next.threadsPost) merged.threadsPost = next.threadsPost;
+  if (next.sourceCaptureGuide?.copyText) merged.sourceCaptureGuide = next.sourceCaptureGuide;
+  merged.copyText = formatContentExpansionCopyTextClient(merged);
+  return merged;
+}
+
+function mergeBlogSegmentPackage(previous, next, seedText, index, total) {
+  const segment = next?.blogSegment || {};
+  const body = String(segment.body || next?.blogPost?.body || "").trim();
+  const title = String(segment.title || next?.blogPost?.title || previous?.blogPost?.title || "네이버 블로그 원고").trim();
+  const sections = Array.isArray(previous?.blogPostSegments) ? [...previous.blogPostSegments] : Array.from({ length: total }, () => "");
+  sections[index - 1] = body;
+
+  const merged = {
+    ...(isContentExpansionPackage(previous) ? previous : {}),
+    contentType: "multichannel-content",
+    sourceText: seedText,
+    targetChannel: "blog",
+    generatedChannels: [...new Set([...(isContentExpansionPackage(previous) ? contentExpansionGeneratedChannels(previous) : []), "blog"])],
+    blogPostSegments: sections,
+    blogPost: {
+      title,
+      titleCandidates: next?.blogPost?.titleCandidates?.length ? next.blogPost.titleCandidates : previous?.blogPost?.titleCandidates || [title],
+      body: sections.filter(Boolean).join("\n\n"),
+    },
+    sourceCaptureGuide: next?.sourceCaptureGuide?.copyText ? next.sourceCaptureGuide : previous?.sourceCaptureGuide,
+    safetyNotes: next?.safetyNotes?.length ? next.safetyNotes : previous?.safetyNotes || [],
+  };
+  merged.blogPost.copyText = formatBlogPostCopyTextClient(merged.blogPost);
+  merged.copyText = formatContentExpansionCopyTextClient(merged);
+  return merged;
 }
 
 function applyAudienceMode() {
@@ -826,8 +1022,48 @@ async function generateSelectedTopicBlogPackage() {
   }
 }
 
+async function generateSegmentedBlogPackage(seedText) {
+  let workingPackage = isContentExpansionPackage(simpleBlogPackage) && simpleBlogPackage.sourceText === seedText ? simpleBlogPackage : null;
+  const total = BLOG_SEGMENT_STEPS.length;
+
+  try {
+    for (let index = 1; index <= total; index += 1) {
+      setNewsBusy(true, `네이버 원고 ${index}/${total} 생성 중`);
+      setNewsStatus(`네이버 원고 ${index}/${total} 구간을 생성하고 있습니다. 긴 글을 안정적으로 만들기 위해 나눠서 처리합니다.`);
+      const data = await postJson(
+        "/api/blog-package",
+        simpleApiPayload({
+          seedText,
+          targetChannel: "blog",
+          blogSegment: {
+            index,
+            total,
+            focus: BLOG_SEGMENT_STEPS[index - 1],
+          },
+        }),
+      );
+      updateUsageFromResponse(data);
+      workingPackage = mergeBlogSegmentPackage(workingPackage, data.package || null, seedText, index, total);
+    }
+
+    simpleBlogPackage = workingPackage;
+    localStorage.setItem(STORAGE.simpleBlogPackage, JSON.stringify(simpleBlogPackage));
+    localStorage.setItem(STORAGE.seedText, seedText);
+    renderBlogPackageResult(simpleBlogPackage);
+    updateSimpleWorkflowButtons();
+    blogPackageResult?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setNewsStatus(`네이버 블로그 원고를 ${total}개 구간으로 안정적으로 생성했습니다. 네이버 원고 복사 버튼으로 바로 복사하세요.`);
+  } catch (error) {
+    setNewsStatus(error.message || "네이버 블로그 원고를 만들지 못했습니다.", "warn");
+  } finally {
+    setNewsBusy(false);
+  }
+}
+
 async function generateContentExpansionPackage() {
   const seedText = getSeedText();
+  const targetChannel = getTargetChannel();
+  const channelLabel = targetChannelLabel(targetChannel);
 
   if (!seedText) {
     setNewsStatus("콘텐츠 주제나 짧은 메모를 먼저 입력하세요.", "warn");
@@ -840,25 +1076,37 @@ async function generateContentExpansionPackage() {
     return;
   }
 
-  setNewsBusy(true, "3개 글 생성 중");
-  simpleBlogPackage = null;
-  localStorage.removeItem(STORAGE.simpleBlogPackage);
-  renderBlogPackageResult(null);
+  if (!(await ensureOpenAiReadyForGeneration())) {
+    updateSimpleWorkflowButtons();
+    return;
+  }
+
+  setNewsBusy(true, `${channelLabel} 생성 중`);
+  if (simpleBlogPackage?.sourceText && simpleBlogPackage.sourceText !== seedText) {
+    simpleBlogPackage = null;
+    localStorage.removeItem(STORAGE.simpleBlogPackage);
+    renderBlogPackageResult(null);
+  }
+
+  if (targetChannel === "blog") {
+    await generateSegmentedBlogPackage(seedText);
+    return;
+  }
 
   try {
-    const data = await postJson("/api/blog-package", simpleApiPayload({ seedText }));
+    const data = await postJson("/api/blog-package", simpleApiPayload({ seedText, targetChannel }));
     updateUsageFromResponse(data);
 
-    simpleBlogPackage = data.package || null;
+    simpleBlogPackage = mergeContentExpansionPackage(simpleBlogPackage, data.package || null, seedText);
     localStorage.setItem(STORAGE.simpleBlogPackage, JSON.stringify(simpleBlogPackage));
     localStorage.setItem(STORAGE.seedText, seedText);
     renderBlogPackageResult(simpleBlogPackage);
     updateSimpleWorkflowButtons();
     blogPackageResult?.scrollIntoView({ behavior: "smooth", block: "start" });
     const fallbackText = data.fallbackReason ? ` ${data.fallbackReason}` : "";
-    setNewsStatus(`네이버, 구글 검색용 글, 스레드 원고를 만들었습니다. 필요한 결과를 복사해서 사용하세요.${fallbackText}`);
+    setNewsStatus(`${channelLabel}을 만들었습니다. 다른 채널도 필요하면 선택해서 하나씩 생성하세요.${fallbackText}`);
   } catch (error) {
-    setNewsStatus(error.message || "3개 글을 만들지 못했습니다.", "warn");
+    setNewsStatus(error.message || `${channelLabel}을 만들지 못했습니다.`, "warn");
   } finally {
     setNewsBusy(false);
   }
@@ -1050,7 +1298,7 @@ function renderBlogPackageResult(blogPackage) {
   if (!blogPackageResult) return;
 
   if (!blogPackage) {
-    blogPackageResult.innerHTML = `<div class="empty compact-empty">블로그 패키지를 만들면 발행 직전 복사본이 여기에 표시된다.</div>`;
+    blogPackageResult.innerHTML = `<div class="empty compact-empty">글을 하나씩 생성하면 선택한 채널 결과가 여기에 표시된다.</div>`;
     updateSimpleWorkflowButtons();
     return;
   }
@@ -1102,9 +1350,10 @@ function renderContentExpansionResult(blogPackage = {}) {
   const blogPreview = blogPost.copyText || [blogPost.title, blogPost.body].filter(Boolean).join("\n\n");
   const safetyNotes = Array.isArray(blogPackage.safetyNotes) ? blogPackage.safetyNotes : [];
   const sourceGuidePanel = renderSourceCaptureGuide(sourceCaptureGuide);
-
-  blogPackageResult.innerHTML = `
-    <div class="content-result-grid">
+  const generatedChannels = contentExpansionGeneratedChannels(blogPackage);
+  const channelCards = [
+    blogPost.copyText || generatedChannels.includes("blog")
+      ? `
       <article class="content-result-block">
         <div class="blog-result-block-header">
           <div>
@@ -1114,8 +1363,10 @@ function renderContentExpansionResult(blogPackage = {}) {
         </div>
         <div class="blog-copy-preview">${renderReadablePostPreview(blogPreview)}</div>
         <button class="secondary-button" type="button" data-action="copy-blog-post">네이버 원고 복사</button>
-      </article>
-
+      </article>`
+      : "",
+    googleArticle.copyText || generatedChannels.includes("google")
+      ? `
       <article class="content-result-block">
         <div class="blog-result-block-header">
           <div>
@@ -1126,8 +1377,10 @@ function renderContentExpansionResult(blogPackage = {}) {
         <p class="copy-preview">${escapeHtml(googleArticle.metaDescription || "")}</p>
         <div class="blog-copy-preview">${renderReadablePostPreview(googlePreview)}</div>
         <button class="secondary-button" type="button" data-action="copy-google">구글 글 복사</button>
-      </article>
-
+      </article>`
+      : "",
+    threadsPost.copyText || generatedChannels.includes("threads")
+      ? `
       <article class="content-result-block">
         <div class="blog-result-block-header">
           <div>
@@ -1137,7 +1390,13 @@ function renderContentExpansionResult(blogPackage = {}) {
         </div>
         <div class="blog-copy-preview">${renderReadablePostPreview(threadsPreview)}</div>
         <button class="secondary-button" type="button" data-action="copy-threads">스레드 복사</button>
-      </article>
+      </article>`
+      : "",
+  ].join("");
+
+  blogPackageResult.innerHTML = `
+    <div class="content-result-grid">
+      ${channelCards || `<div class="empty compact-empty">아직 생성된 채널 결과가 없습니다.</div>`}
     </div>
     ${
       safetyNotes.length
@@ -1390,26 +1649,23 @@ async function runDeploymentDiagnostics() {
       title: "환경변수",
       detail: health.ready
         ? `OpenAI 연결 준비됨. model=${health.model || "unknown"}, 내 브라우저 일일 제한=${health.userDailyAiLimit || 3}회`
-        : "OPENAI_API_KEY가 없어서 샘플/fallback 모드로 동작한다.",
+        : "OPENAI_API_KEY가 없어서 AI 원고 생성을 중단한다.",
     });
 
     const diagnosticSeedText =
       getSeedText() ||
-      "콘텐츠 주제 하나를 네이버 블로그, 구글 검색용 글, 스레드 원고로 나눠서 발행 준비하는 방법";
-    const contentData = await postJson("/api/blog-package", simpleApiPayload({ seedText: diagnosticSeedText }));
+      "콘텐츠 주제 하나를 선택한 채널 글로 바꿔서 발행 준비하는 방법";
+    const contentData = await postJson("/api/blog-package", simpleApiPayload({ seedText: diagnosticSeedText, targetChannel: "threads" }));
     updateUsageFromResponse(contentData);
     const contentPackage = contentData.package || {};
-    const contentBodyLength = String(contentPackage.blogPost?.body || contentPackage.body || "").length;
-    const hasThreeOutputs =
+    const hasThreadOutput =
       contentPackage.contentType === "multichannel-content" &&
-      Boolean(contentPackage.threadsPost?.copyText) &&
-      Boolean(contentPackage.googleArticle?.copyText) &&
-      Boolean(contentPackage.blogPost?.copyText);
+      Boolean(contentPackage.threadsPost?.copyText);
 
     items.push({
-      state: hasThreeOutputs ? (contentData.mode === "live" ? "ok" : "warn") : "error",
-      title: "3채널 콘텐츠",
-      detail: `mode=${contentData.mode || "unknown"}, 네이버 본문=${contentBodyLength}자, 스레드=${Boolean(contentPackage.threadsPost?.copyText)}, 구글=${Boolean(contentPackage.googleArticle?.copyText)}${
+      state: hasThreadOutput ? (contentData.mode === "live" ? "ok" : "warn") : "error",
+      title: "선택 채널 콘텐츠",
+      detail: `mode=${contentData.mode || "unknown"}, 스레드=${Boolean(contentPackage.threadsPost?.copyText)}${
         contentData.fallbackReason ? `, fallback=${contentData.fallbackReason}` : ""
       }`,
     });
@@ -1910,6 +2166,21 @@ function canUseBrowserApi() {
   return location.protocol === "http:" || location.protocol === "https:";
 }
 
+function readableApiErrorMessage(message, fallback = "요청을 처리하지 못했습니다.") {
+  const value = String(message || "").trim();
+  if (!value) return fallback;
+
+  if (/Inactivity Timeout|too much time has passed without sending/i.test(value)) {
+    return "Netlify 함수 응답 시간이 초과되었습니다. OpenAI 응답이 너무 오래 걸린 상태입니다. 잠시 뒤 다시 시도하거나 글 주제를 조금 짧게 넣어주세요.";
+  }
+
+  if (/<\/?(html|head|body|title|font|hr)\b/i.test(value)) {
+    return "서버가 HTML 오류 페이지를 반환했습니다. 원고 생성이 중간에 끊겼으니 잠시 뒤 다시 시도해주세요.";
+  }
+
+  return value;
+}
+
 async function postJson(path, payload) {
   const response = await fetch(path, {
     method: "POST",
@@ -1919,7 +2190,14 @@ async function postJson(path, payload) {
   const text = await response.text();
 
   if (!response.ok) {
-    throw new Error(text || `${response.status} ${response.statusText}`);
+    let message = text || `${response.status} ${response.statusText}`;
+    try {
+      const parsed = JSON.parse(text);
+      message = parsed.message || parsed.fallbackReason || parsed.error || message;
+    } catch {
+      // Plain text errors are already readable.
+    }
+    throw new Error(readableApiErrorMessage(message, `${response.status} ${response.statusText}`));
   }
 
   return text ? JSON.parse(text) : {};
@@ -1929,7 +2207,7 @@ function setNewsBusy(isBusy, label = "") {
   simpleWorkflowBusy = isBusy;
   if (generateBlogPackageButton) {
     generateBlogPackageButton.disabled = isBusy;
-    generateBlogPackageButton.textContent = isBusy && label ? label : "3개 글 생성";
+    generateBlogPackageButton.textContent = isBusy && label ? label : "선택한 글 생성";
   }
   if (fetchTopicsButton) {
     fetchTopicsButton.disabled = isBusy;
@@ -1947,14 +2225,18 @@ function updateSimpleWorkflowButtons() {
   const hasPackage = Boolean(simpleBlogPackage);
   const hasSeedText = Boolean(getSeedText());
   const hasContentPackage = isContentExpansionPackage(simpleBlogPackage);
+  const canGenerateContent = Boolean(apiHealthState.ready);
 
-  if (generateBlogPackageButton) generateBlogPackageButton.disabled = simpleWorkflowBusy || (seedTopicInput ? !hasSeedText : !hasSelected);
+  if (generateBlogPackageButton) {
+    generateBlogPackageButton.disabled = simpleWorkflowBusy || !canGenerateContent || (seedTopicInput ? !hasSeedText : !hasSelected);
+    generateBlogPackageButton.title = canGenerateContent ? "" : apiHealthState.message || "OpenAI API 연결이 필요합니다.";
+  }
   if (copyTitleButton) copyTitleButton.disabled = simpleWorkflowBusy || !hasPackage;
   if (copyCleanBlogButton) copyCleanBlogButton.disabled = simpleWorkflowBusy || !hasPackage;
   if (copyBodyButton) copyBodyButton.disabled = simpleWorkflowBusy || !hasPackage;
-  if (copyThreadsButton) copyThreadsButton.disabled = simpleWorkflowBusy || !hasContentPackage;
-  if (copyGoogleButton) copyGoogleButton.disabled = simpleWorkflowBusy || !hasContentPackage;
-  if (copyBlogPostButton) copyBlogPostButton.disabled = simpleWorkflowBusy || !hasContentPackage;
+  if (copyThreadsButton) copyThreadsButton.disabled = simpleWorkflowBusy || !hasContentPackage || !getContentExpansionCopyText("threads");
+  if (copyGoogleButton) copyGoogleButton.disabled = simpleWorkflowBusy || !hasContentPackage || !getContentExpansionCopyText("google");
+  if (copyBlogPostButton) copyBlogPostButton.disabled = simpleWorkflowBusy || !hasContentPackage || !getContentExpansionCopyText("blog");
   if (copySourceGuideButton) copySourceGuideButton.disabled = simpleWorkflowBusy || !hasContentPackage || !simpleBlogPackage?.sourceCaptureGuide?.copyText;
   if (copyImageSlotsButton) copyImageSlotsButton.disabled = simpleWorkflowBusy || !hasPackage;
   if (copyBlogPackageButton) copyBlogPackageButton.disabled = simpleWorkflowBusy || !hasPackage;
@@ -4680,7 +4962,11 @@ seedTopicInput?.addEventListener("input", () => {
   localStorage.removeItem(STORAGE.simpleBlogPackage);
   renderBlogPackageResult(null);
   updateSimpleWorkflowButtons();
-  setNewsStatus("입력이 바뀌어서 이전 생성 결과를 비웠다. 새 내용으로 3개 글 생성을 눌러주세요.");
+  setNewsStatus("입력이 바뀌어서 이전 생성 결과를 비웠다. 만들 글을 선택한 뒤 하나씩 생성하세요.");
+});
+targetChannelSelect?.addEventListener("change", () => {
+  updateSimpleWorkflowButtons();
+  setNewsStatus(`${targetChannelLabel()}을 선택했습니다. 생성 버튼을 누르면 이 글만 만듭니다.`);
 });
 categorySelect?.addEventListener("change", () => {
   localStorage.setItem(STORAGE.categoryId, categorySelect.value);

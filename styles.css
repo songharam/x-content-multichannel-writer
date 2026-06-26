@@ -182,6 +182,10 @@ h2 {
   resize: vertical;
 }
 
+.target-channel-select {
+  margin-top: 6px;
+}
+
 .subscriber-mode-notice,
 .usage-status {
   border: 1px solid var(--line);
@@ -253,7 +257,7 @@ h2 {
 
 .news-actions {
   display: grid;
-  grid-template-columns: 1.05fr repeat(4, minmax(130px, 1fr));
+  grid-template-columns: repeat(3, minmax(150px, 1fr));
   gap: 8px;
   margin-top: 10px;
 }

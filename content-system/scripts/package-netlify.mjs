@@ -43,7 +43,7 @@ if (fs.existsSync(archivePath)) {
   fs.rmSync(archivePath);
 }
 
-const archiveResult = spawnSync("tar", ["-acf", archiveName, ...requiredEntries], {
+const archiveResult = spawnSync("tar", ["-a", "-cf", archiveName, ...requiredEntries], {
   cwd: projectRoot,
   encoding: "utf8",
 });

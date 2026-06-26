@@ -14,6 +14,7 @@ test("public UI is a simple one-topic to three-channel writing app", () => {
   for (const id of [
     "newsDashboard",
     "seedTopicInput",
+    "targetChannelSelect",
     "generateBlogPackageButton",
     "blogPackageResult",
     "copyThreadsButton",
@@ -34,9 +35,10 @@ test("public UI is a simple one-topic to three-channel writing app", () => {
     "콘텐츠 주제 하나로",
     "스레드",
     "구글 검색용",
+    "생성할 글 선택",
+    "선택한 글 생성",
     "네이버 원고 복사",
     "하루 3번",
-    "3개 글 생성",
     "스레드 복사",
     "구글 글 복사",
     "네이버 원고 복사",
@@ -69,10 +71,12 @@ test("public UI removes category, topic-card, image-generation, and admin-code c
   assert.doesNotMatch(index + script, /publishToNaver|autoPublish|자동 발행/);
 });
 
-test("public UI script uses one seed text and the blog-package API for all three outputs", () => {
+test("public UI script uses one seed text and the blog-package API for a selected channel", () => {
   for (const token of [
     "const seedTopicInput",
     "function generateContentExpansionPackage(",
+    "function getTargetChannel(",
+    "targetChannel",
     "function renderContentExpansionResult(",
     "function renderUsageStatus(",
     "function getSimpleClientId(",
@@ -85,6 +89,7 @@ test("public UI script uses one seed text and the blog-package API for all three
     "seedText",
     "contentType",
     "multichannel-content",
+    "generatedChannels",
     "userDailyAiLimit",
     "globalRemaining",
     "/api/blog-package",
@@ -95,6 +100,49 @@ test("public UI script uses one seed text and the blog-package API for all three
 
   assert.doesNotMatch(script, /generateBlogPackageButton\?\.addEventListener\("click", generateSelectedTopicBlogPackage\)/);
   assert.match(script, /generateBlogPackageButton\?\.addEventListener\("click", generateContentExpansionPackage\)/);
+});
+
+test("public UI blocks generation until the OpenAI API key is connected", () => {
+  for (const token of [
+    "let apiHealthState",
+    "function setApiHealthState(",
+    "async function ensureOpenAiReadyForGeneration(",
+    "if (!(await ensureOpenAiReadyForGeneration()))",
+    "OpenAI API 키가 이 서버에 연결되지 않아 원고를 만들 수 없습니다",
+    "generateBlogPackageButton.title",
+  ]) {
+    assert.ok(script.includes(token), `missing ${token}`);
+  }
+
+  assert.match(script, /const canGenerateContent = Boolean\(apiHealthState\.ready\)/);
+  assert.match(script, /generateBlogPackageButton\.disabled = simpleWorkflowBusy \|\| !canGenerateContent/);
+});
+
+test("public UI hides provider HTML timeout pages behind a Korean error message", () => {
+  for (const token of [
+    "function readableApiErrorMessage(",
+    "Inactivity Timeout",
+    "Netlify 함수 응답 시간이 초과되었습니다",
+  ]) {
+    assert.ok(script.includes(token), `missing ${token}`);
+  }
+
+  assert.doesNotMatch(script, /throw new Error\(message\);\s*\n\s*}\s*\n\s*return text \? JSON\.parse/);
+  assert.match(script, /throw new Error\(readableApiErrorMessage\(message/);
+});
+
+test("public UI generates Naver blog as multiple short segments", () => {
+  for (const token of [
+    "async function generateSegmentedBlogPackage(",
+    "const BLOG_SEGMENT_STEPS",
+    "blogSegment",
+    "mergeBlogSegmentPackage",
+    "네이버 원고 ${index}/${total}",
+  ]) {
+    assert.ok(script.includes(token), `missing ${token}`);
+  }
+
+  assert.match(script, /if \(targetChannel === "blog"\)\s*{\s*await generateSegmentedBlogPackage\(seedText\)/);
 });
 
 test("public UI clears stale generated results when the seed text changes", () => {
